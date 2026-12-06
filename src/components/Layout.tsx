@@ -16,9 +16,10 @@ import {
 interface LayoutProps {
   children: React.ReactNode;
   userEmail: string | null;
+  userRole?: 'user' | 'admin' | null;
 }
 
-export const Layout: React.FC<LayoutProps> = ({ children, userEmail }) => {
+export const Layout: React.FC<LayoutProps> = ({ children, userEmail, userRole }) => {
   const { pathname } = useLocation();
   const [copied, setCopied] = useState(false);
 
@@ -27,7 +28,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, userEmail }) => {
     { to: '/services', label: 'Plans' },
     { to: '/tools', label: 'Tools' },
     { to: '/rights', label: 'Rights' },
-    { to: '/portal', label: userEmail ? 'Portal' : 'Sign In' },
+    { to: userRole === 'admin' ? '/admin' : '/portal', label: userRole === 'admin' ? 'Admin' : userEmail ? 'Portal' : 'OTP Login' },
   ];
 
   const mobileDockLinks = [
@@ -52,16 +53,18 @@ export const Layout: React.FC<LayoutProps> = ({ children, userEmail }) => {
       {/* Deckerj-Style Floating 3-Column Pill Header */}
       <header className="fixed top-4 inset-x-0 z-50 px-4 sm:px-6 pointer-events-none">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
-          {/* Left Tilted Brand Pill */}
+          {/* Left Tilted Brand Pill with Uploaded LM Logo */}
           <Link
             to="/"
-            className="pointer-events-auto ink-pill -rotate-3 hover:rotate-0 h-12 px-4 rounded-full inline-flex items-center gap-2.5 shrink-0"
+            className="pointer-events-auto ink-pill -rotate-3 hover:rotate-0 h-12 pl-2 pr-4 rounded-full inline-flex items-center gap-2 shrink-0"
           >
-            <span className="w-7 h-7 rounded-full bg-[#1f3dff] text-white flex items-center justify-center">
-              <ShieldCheck className="w-4 h-4" />
-            </span>
-            <span className="font-display font-extrabold text-xl tracking-tight text-[#141414]">
-              LM
+            <img
+              src="/logo.jpg"
+              alt="LoanMukti Logo"
+              className="w-8 h-8 rounded-full object-contain bg-white border border-[#141414]/20"
+            />
+            <span className="font-display font-extrabold text-lg tracking-tight text-[#141414]">
+              LoanMukti
             </span>
           </Link>
 
@@ -190,7 +193,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, userEmail }) => {
                 { label: 'Services & Plans', to: '/services', rot: '-rotate-2' },
                 { label: 'Free Tools', to: '/tools', rot: 'rotate-1' },
                 { label: 'RBI Rights Forum', to: '/rights', rot: '-rotate-1' },
-                { label: 'Client Portal', to: '/portal', rot: 'rotate-2' },
+                { label: 'User Portal', to: '/portal', rot: 'rotate-2' },
+                { label: 'Admin Portal', to: '/admin', rot: '-rotate-1' },
               ].map((item) => (
                 <Link
                   key={item.to}

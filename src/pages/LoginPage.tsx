@@ -1,260 +1,360 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ShieldCheck,
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
+  Smartphone,
   ArrowRight,
   CheckCircle2,
   User,
   KeyRound,
+  Lock,
+  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
-import { isValidEmail, sanitizeText } from '../lib/security';
-import { isFirebaseConfigured } from '../lib/firebaseConfig';
+import { isValidEmail, isValidIndianPhone, sanitizeText } from '../lib/security';
+import { sendOtpRequest, verifyOtpRequest, type AuthSession } from '../lib/apiClient';
 
 interface LoginPageProps {
-  onLoginSuccess: (email: string) => void;
+  onLoginSuccess: (session: AuthSession) => void;
+  defaultRole?: 'user' | 'admin';
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRole = 'user' }) => {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
+  const [role, setRole] = useState<'user' | 'admin'>(defaultRole);
+  const [step, setStep] = useState<'identifier' | 'otp'>('identifier');
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPass, setShowPass] = useState(false);
+  const [identifier, setIdentifier] = useState('');
+  const [otp, setOtp] = useState('');
+  const [challengeToken, setChallengeToken] = useState('');
+  const [previewOtp, setPreviewOtp] = useState<string | null>(null);
+  const [deliveryMode, setDeliveryMode] = useState<string>('');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [resetSent, setResetSent] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    setRole(defaultRole);
+  }, [defaultRole]);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setResetSent(false);
+    const clean = identifier.trim();
 
-    if (!isValidEmail(email)) {
-      setError('Please enter a valid email address.');
+    if (!isValidEmail(clean) && !isValidIndianPhone(clean)) {
+      setError('Enter a valid 10-digit Indian mobile number (+91) or email address.');
       return;
     }
 
-    if (mode === 'forgot') {
-      setResetSent(true);
+    setLoading(true);
+    const res = await sendOtpRequest(clean, role);
+    setLoading(false);
+
+    if (!res.ok || !res.challengeToken) {
+      setError(res.error || 'Could not send OTP. Please try again.');
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    setChallengeToken(res.challengeToken);
+    setPreviewOtp(res.previewOtp || null);
+    setDeliveryMode(res.deliveryMode || '');
+    setStep('otp');
+    setCooldown(30);
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setError('Please enter the 6-digit numeric OTP.');
       return;
     }
 
-    if (mode === 'signup' && sanitizeText(fullName, 60).length < 2) {
-      setError('Please enter your full name.');
+    setLoading(true);
+    const res = await verifyOtpRequest({
+      identifier: identifier.trim(),
+      otp: otp.trim(),
+      name: sanitizeText(fullName, 60),
+      role,
+      challengeToken,
+    });
+    setLoading(false);
+
+    if (!res.ok || !res.user || !res.token) {
+      setError(res.error || 'Invalid or expired OTP.');
       return;
     }
 
-    onLoginSuccess(email.trim().toLowerCase());
-    navigate('/portal');
+    const session: AuthSession = {
+      ...res.user,
+      token: res.token,
+    };
+    onLoginSuccess(session);
+    navigate(session.role === 'admin' ? '/admin' : '/portal');
   };
 
   return (
-    <div className="min-h-[85vh] grid lg:grid-cols-12 bg-[#F6EFE2]">
-      {/* Left Luxury Editorial Brand Panel */}
-      <div className="lg:col-span-5 bg-gradient-to-br from-[#5B170E] via-[#3D100A] to-[#110503] text-[#F6EFE2] p-8 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden">
-        <div className="absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-[#D5B98C]/15 blur-3xl pointer-events-none" />
-
-        <div className="space-y-6 relative z-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#E8E7B0]/15 border border-[#D5B98C]/35 text-[#E8E7B0] text-xs font-semibold">
-            <ShieldCheck className="w-4 h-4" />
-            Firebase Email Auth · DPDP 2023 Protected
+    <div className="min-h-[85vh] bg-white py-10 sm:py-16 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-5xl mx-auto grid lg:grid-cols-12 gap-8 items-center">
+        {/* Left Brand Panel */}
+        <div className="lg:col-span-5 tile-box p-6 sm:p-9 space-y-6">
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo.jpg"
+              alt="LoanMukti Logo"
+              className="w-12 h-12 rounded-2xl object-contain bg-white border-2 border-[#141414] shadow-[0_3px_0_#141414]"
+            />
+            <div>
+              <span className="font-display font-extrabold text-xl text-[#141414] block leading-none">
+                LoanMukti
+              </span>
+              <span className="text-[11px] font-mono-num text-[#1f3dff] font-bold">
+                OTP-VERIFIED PORTAL
+              </span>
+            </div>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight">
-            Your Private <span className="text-[#E8E7B0] italic">Debt Relief</span> Command Center.
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold leading-[1.06] text-[#141414]">
+            Secure OTP Access.{' '}
+            <span className="text-[#8c8c87]">Zero Password Friction.</span>
           </h1>
 
-          <p className="text-sm sm:text-base text-[#E7DCC9]/85 leading-relaxed">
-            Track your 6-stage One-Time Settlement timeline, store RBI complaints and NOC letters securely, and connect with your assigned legal counselor.
+          <p className="text-sm text-[#6b6b66] leading-relaxed">
+            Sign in with your Indian mobile number or email OTP to track your 6-stage One-Time Settlement timeline, OTS savings vault, or open the Admin CRM.
           </p>
+
+          <div className="space-y-2.5 text-xs font-medium text-[#141414]">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
+              <span>HMAC-SHA256 Signed 6-Digit OTP Verification</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
+              <span>Role-Separated User Portal &amp; Admin CRM</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
+              <span>DPDP Act 2023 Compliant Data Handling</span>
+            </div>
+          </div>
         </div>
 
-        <div className="mt-10 space-y-3 relative z-10 text-xs text-[#D5B98C]">
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-[#E8E7B0]" />
-            <span>Real-time Cloud Firestore Case Sync</span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-[#E8E7B0]" />
-            <span>Zero-Knowledge CIBIL &amp; Legal Notice Locker</span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-[#E8E7B0]" />
-            <span>Strict Owner-Only Role-Based Access</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Right Interactive Auth Card */}
-      <div className="lg:col-span-7 flex items-center justify-center p-6 sm:p-12">
+        {/* Right OTP Auth Card */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md bg-[#FFFBF5] border border-[#D5B98C]/80 rounded-[2rem] p-7 sm:p-10 shadow-xl shadow-[#5B170E]/5"
+          className="lg:col-span-7 ink-card p-6 sm:p-10"
         >
-          {/* Mode Switcher */}
-          <div className="flex p-1 bg-[#E7DCC9]/70 rounded-full mb-7 border border-[#D5B98C]">
+          {/* Role Tabs: User vs Admin */}
+          <div className="grid grid-cols-2 gap-2 p-1.5 bg-[#f2f2f0] rounded-full border-2 border-[#141414] mb-7">
             <button
               type="button"
-              onClick={() => { setMode('login'); setError(''); }}
-              className={`flex-1 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
-                mode === 'login' ? 'bg-[#5B170E] text-[#F6EFE2]' : 'text-[#675440]'
+              onClick={() => {
+                setRole('user');
+                setStep('identifier');
+                setError('');
+                setPreviewOtp(null);
+              }}
+              className={`py-2.5 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                role === 'user'
+                  ? 'bg-[#141414] text-white'
+                  : 'text-[#6b6b66] hover:text-[#141414]'
               }`}
             >
-              Sign In
+              <User className="w-3.5 h-3.5" /> User OTP Login
             </button>
             <button
               type="button"
-              onClick={() => { setMode('signup'); setError(''); }}
-              className={`flex-1 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
-                mode === 'signup' ? 'bg-[#5B170E] text-[#F6EFE2]' : 'text-[#675440]'
+              onClick={() => {
+                setRole('admin');
+                setStep('identifier');
+                setError('');
+                setPreviewOtp(null);
+              }}
+              className={`py-2.5 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                role === 'admin'
+                  ? 'bg-[#1f3dff] text-white'
+                  : 'text-[#6b6b66] hover:text-[#141414]'
               }`}
             >
-              Create Account
+              <Lock className="w-3.5 h-3.5" /> Admin OTP Login
             </button>
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-bold text-[#110503] mb-1">
-            {mode === 'login'
-              ? 'Welcome Back'
-              : mode === 'signup'
-              ? 'Start Your Relief Journey'
-              : 'Reset Your Password'}
-          </h2>
-          <p className="text-xs text-[#675440] mb-6">
-            {mode === 'forgot'
-              ? 'Enter your registered email to receive a Firebase password reset link.'
-              : 'Use your email and password to access your LoanMukti portal.'}
-          </p>
+          <div className="mb-6">
+            <span className="inline-block text-[11px] font-mono-num font-bold px-3 py-1 rounded-full bg-[#AADF37] border border-[#141414] mb-2">
+              {role === 'admin' ? 'ADMIN CRM ACCESS' : 'BORROWER PORTAL'}
+            </span>
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#141414]">
+              {step === 'identifier'
+                ? role === 'admin'
+                  ? 'Admin Verification'
+                  : 'Login / Sign Up with OTP'
+                : 'Enter 6-Digit OTP'}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6b6b66] mt-1">
+              {step === 'identifier'
+                ? 'Enter your mobile number (+91) or email to receive a one-time code.'
+                : `We generated a 6-digit verification code for ${identifier}.`}
+            </p>
+          </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'signup' && (
+          {step === 'identifier' ? (
+            <form onSubmit={handleSendOtp} className="space-y-4">
+              {role === 'user' && (
+                <div>
+                  <label className="block text-xs font-bold text-[#141414] mb-1.5">
+                    Your Name (Optional for existing users)
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-[#6b6b66] absolute left-3.5 top-3" />
+                    <input
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="e.g., Rahul Sharma"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] bg-[#fafaf9] text-sm outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-semibold text-[#675440] mb-1.5">Full Name</label>
+                <label className="block text-xs font-bold text-[#141414] mb-1.5">
+                  {role === 'admin' ? 'Admin Email or Mobile' : 'Mobile Number (+91) or Email'}
+                </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-[#BD9567] absolute left-3.5 top-3" />
+                  <Smartphone className="w-4 h-4 text-[#6b6b66] absolute left-3.5 top-3" />
                   <input
                     type="text"
                     required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g., Rahul Sharma"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#D5B98C] bg-[#F6EFE2]/40 text-sm focus:ring-2 focus:ring-[#5B170E] outline-none"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder={role === 'admin' ? 'admin@loanmukti.in' : '9876543210 or you@gmail.com'}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] bg-[#fafaf9] text-sm outline-none"
                   />
                 </div>
               </div>
-            )}
 
-            <div>
-              <label className="block text-xs font-semibold text-[#675440] mb-1.5">Email Address</label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[#BD9567] absolute left-3.5 top-3" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#D5B98C] bg-[#F6EFE2]/40 text-sm focus:ring-2 focus:ring-[#5B170E] outline-none"
-                />
-              </div>
-            </div>
-
-            {mode !== 'forgot' && (
-              <div>
-                <div className="flex justify-between items-center mb-1.5">
-                  <label className="text-xs font-semibold text-[#675440]">Password</label>
-                  {mode === 'login' && (
-                    <button
-                      type="button"
-                      onClick={() => setMode('forgot')}
-                      className="text-[11px] font-semibold text-[#A54E2D] hover:underline cursor-pointer"
-                    >
-                      Forgot password?
-                    </button>
-                  )}
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[#BD9567] absolute left-3.5 top-3" />
-                  <input
-                    type={showPass ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 6 characters"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#D5B98C] bg-[#F6EFE2]/40 text-sm focus:ring-2 focus:ring-[#5B170E] outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass((s) => !s)}
-                    className="absolute right-3 top-2.5 text-[#675440] hover:text-[#110503] cursor-pointer"
-                  >
-                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {error && (
-              <p className="text-xs text-[#5B170E] bg-[#A54E2D]/15 border border-[#A54E2D]/30 px-3.5 py-2.5 rounded-xl font-medium">
-                {error}
-              </p>
-            )}
-
-            {resetSent && (
-              <p className="text-xs text-[#110503] bg-[#E8E7B0]/60 border border-[#BD9567] px-3.5 py-2.5 rounded-xl font-medium flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#5B170E]" />
-                Password reset instructions sent to {email}.
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="w-full py-3 rounded-full bg-[#5B170E] hover:bg-[#3D100A] text-[#F6EFE2] font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer shadow-md"
-            >
-              {mode === 'login'
-                ? 'Sign In to Portal'
-                : mode === 'signup'
-                ? 'Create Free Account'
-                : 'Send Reset Link'}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-
-          {mode !== 'forgot' && (
-            <>
-              <div className="my-5 flex items-center gap-3 text-[11px] text-[#675440]">
-                <div className="h-px flex-1 bg-[#D5B98C]/70" />
-                <span>OR</span>
-                <div className="h-px flex-1 bg-[#D5B98C]/70" />
-              </div>
+              {error && (
+                <p className="text-xs font-semibold text-[#e5484d] bg-[#ffd0e1]/60 border border-[#e5484d]/30 px-3.5 py-2.5 rounded-xl">
+                  {error}
+                </p>
+              )}
 
               <button
-                type="button"
-                onClick={() => {
-                  onLoginSuccess('demo.borrower@gmail.com');
-                  navigate('/portal');
-                }}
-                className="w-full py-2.5 rounded-full bg-white hover:bg-[#F6EFE2] text-[#110503] border border-[#D5B98C] font-semibold text-xs transition cursor-pointer"
+                type="submit"
+                disabled={loading}
+                className="btn-3d-blue w-full h-12 text-sm cursor-pointer disabled:opacity-50"
               >
-                Continue with Google (Demo / Firebase Popup)
+                {loading ? 'Sending OTP...' : 'Send 6-Digit OTP'}
+                <ArrowRight className="w-4 h-4" />
               </button>
-            </>
-          )}
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              {deliveryMode === 'email' && !previewOtp && (
+                <div className="rounded-2xl bg-[#e9f8d0] border-2 border-[#141414] p-3.5 text-xs text-[#141414]">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#1aa451]" /> 6-Digit OTP Sent via Email!
+                  </p>
+                  <p className="text-[#6b6b66] mt-0.5">
+                    Check your inbox (and spam folder) for <strong>{identifier}</strong>.
+                  </p>
+                </div>
+              )}
 
-          <p className="mt-5 text-[11px] text-center text-[#675440]">
-            Firebase Auth: {isFirebaseConfigured ? 'Live Production' : 'Preview Ready (Add .env.local keys to go live)'}
-          </p>
+              {previewOtp && (
+                <div className="rounded-2xl bg-[#eef1ff] border-2 border-[#1f3dff] p-3.5 flex items-center justify-between gap-3">
+                  <div className="text-xs">
+                    <p className="font-bold text-[#1f3dff] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" /> Instant OTP Preview
+                    </p>
+                    <p className="text-[#6b6b66] mt-0.5">
+                      Use this code (add Resend/Twilio keys in Vercel for live SMS/Email):
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOtp(previewOtp)}
+                    className="font-mono-num text-base font-extrabold px-3.5 py-1.5 rounded-xl bg-white border-2 border-[#141414] text-[#141414] hover:bg-[#AADF37] transition cursor-pointer shrink-0"
+                  >
+                    {previewOtp}
+                  </button>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-[#141414] mb-1.5">
+                  6-Digit Verification Code
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-[#1f3dff] absolute left-3.5 top-3.5" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Enter 6-digit OTP"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[#141414] bg-white font-mono-num text-lg tracking-[0.3em] font-bold outline-none"
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <p className="text-xs font-semibold text-[#e5484d] bg-[#ffd0e1]/60 border border-[#e5484d]/30 px-3.5 py-2.5 rounded-xl">
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-3d-blue w-full h-12 text-sm cursor-pointer disabled:opacity-50"
+              >
+                {loading
+                  ? 'Verifying...'
+                  : role === 'admin'
+                  ? 'Verify & Open Admin Portal'
+                  : 'Verify & Enter Portal'}
+                <ShieldCheck className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-center justify-between text-xs pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('identifier');
+                    setOtp('');
+                    setError('');
+                  }}
+                  className="font-semibold text-[#6b6b66] hover:text-[#141414] cursor-pointer"
+                >
+                  ← Change phone / email
+                </button>
+                <button
+                  type="button"
+                  disabled={cooldown > 0}
+                  onClick={handleSendOtp}
+                  className="inline-flex items-center gap-1 font-bold text-[#1f3dff] disabled:text-[#8c8c87] cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
+                </button>
+              </div>
+            </form>
+          )}
         </motion.div>
       </div>
     </div>
