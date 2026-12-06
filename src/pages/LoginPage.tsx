@@ -28,7 +28,7 @@ interface LoginPageProps {
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
-  const [authChannel, setAuthChannel] = useState<'phone' | 'email'>('phone');
+  const [authChannel, setAuthChannel] = useState<'phone' | 'email'>('email');
   const [step, setStep] = useState<'identifier' | 'otp'>('identifier');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -73,7 +73,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         const fbRes = await sendFirebasePhoneOtp(cleanPhone, 'lm-recaptcha-container');
         setLoading(false);
         if (!fbRes.ok || !fbRes.confirmationResult) {
-          setError(fbRes.error || 'Could not send Phone OTP via Firebase.');
+          const msg = fbRes.error || '';
+          if (msg.includes('billing-not-enabled')) {
+            setError('Firebase SMS OTP requires the Blaze billing plan. Switching to Free Email OTP or add a Test Phone Number in Firebase.');
+            setAuthChannel('email');
+          } else {
+            setError(msg || 'Could not send Phone OTP via Firebase.');
+          }
           return;
         }
         setFirebaseConfirm(fbRes.confirmationResult);
