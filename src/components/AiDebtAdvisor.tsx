@@ -158,18 +158,16 @@ export const AiDebtAdvisor: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50">
+    <div className="fixed bottom-20 right-4 lg:bottom-5 lg:right-5 z-50">
       {!open && (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#5B170E] text-[#F6EFE2] border border-[#D5B98C]/50 shadow-xl hover:bg-[#3D100A] transition-all"
+          className="uiverse-glow-btn !py-2.5 !px-4 !text-xs shadow-2xl"
           aria-label="Open AI Debt Advisor"
         >
-          <span className="w-8 h-8 rounded-full bg-[#E8E7B0] text-[#110503] flex items-center justify-center">
-            <Sparkles className="w-4 h-4" />
-          </span>
-          <span className="text-sm font-semibold pr-1">AI Debt Advisor</span>
+          <Sparkles className="w-4 h-4" />
+          <span>AI Debt Advisor</span>
         </button>
       )}
 
