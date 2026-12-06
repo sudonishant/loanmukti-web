@@ -1,5 +1,5 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUp,
   ArrowUpRight,
@@ -21,6 +21,23 @@ interface LayoutProps {
 
 export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const tapCountRef = useRef(0);
+  const lastTapRef = useRef(0);
+
+  const handleBrandTap = () => {
+    const now = Date.now();
+    if (now - lastTapRef.current > 3500) {
+      tapCountRef.current = 1;
+    } else {
+      tapCountRef.current += 1;
+    }
+    lastTapRef.current = now;
+    if (tapCountRef.current >= 10) {
+      tapCountRef.current = 0;
+      navigate('/admin');
+    }
+  };
 
   const navLinks = [
     { to: '/', label: 'Home' },
@@ -45,9 +62,10 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
       {/* Deckerj-Style Floating 3-Column Pill Header */}
       <header className="fixed top-4 inset-x-0 z-50 px-4 sm:px-6 pointer-events-none">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
-          {/* Left Tilted Brand Pill with Uploaded LM Logo */}
+          {/* Left Tilted Brand Pill with Uploaded LM Logo (10-tap triggers Admin Portal) */}
           <Link
             to="/"
+            onClick={handleBrandTap}
             className="pointer-events-auto ink-pill -rotate-3 hover:rotate-0 h-12 pl-2 pr-4 rounded-full inline-flex items-center gap-2 shrink-0"
           >
             <img

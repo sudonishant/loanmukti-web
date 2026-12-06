@@ -290,5 +290,32 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     });
   }
 
+  if (action === 'admin-login') {
+    const password = String(body.password || '');
+    const expected = process.env.ADMIN_PASSWORD || 'paras@2026';
+    if (!password || password !== expected) {
+      return sendJson(res, 401, { ok: false, error: 'Incorrect admin password.' });
+    }
+
+    const sessionPayload: SessionPayload = {
+      identifier: process.env.SMTP_USER || 'admin@loanmukti.in',
+      name: 'Paras Kumar (Admin)',
+      role: 'admin',
+      exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+    };
+    const sessionEnc = b64url(JSON.stringify(sessionPayload));
+    const token = `${sessionEnc}.${sign(sessionEnc)}`;
+
+    return sendJson(res, 200, {
+      ok: true,
+      token,
+      user: {
+        identifier: sessionPayload.identifier,
+        name: sessionPayload.name,
+        role: 'admin',
+      },
+    });
+  }
+
   return sendJson(res, 400, { ok: false, error: 'Unknown auth action' });
 }

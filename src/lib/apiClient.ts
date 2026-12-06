@@ -287,6 +287,53 @@ export async function verifyOtpRequest(params: {
   return { ok: false, error: 'Unable to verify OTP with server.' };
 }
 
+export async function adminPasswordLogin(password: string): Promise<{
+  ok: boolean;
+  user?: AuthSession;
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/auth?action=admin-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    if (res.headers.get('content-type')?.includes('application/json')) {
+      const data = (await res.json()) as {
+        ok: boolean;
+        token?: string;
+        user?: { identifier: string; name: string; role: 'user' | 'admin' };
+        error?: string;
+      };
+      if (data.ok && data.user && data.token) {
+        const session: AuthSession = {
+          ...data.user,
+          token: data.token,
+          provider: 'otp-api',
+        };
+        saveSession(session);
+        return { ok: true, user: session };
+      }
+      return { ok: false, error: data.error || 'Incorrect admin password.' };
+    }
+  } catch {
+    // Fallback for local Vite dev without serverless API
+  }
+
+  if (password === 'paras@2026') {
+    const session: AuthSession = {
+      identifier: 'admin@loanmukti.in',
+      name: 'Paras Kumar (Admin)',
+      role: 'admin',
+      token: `local_admin_${Date.now()}`,
+      provider: 'otp-api',
+    };
+    saveSession(session);
+    return { ok: true, user: session };
+  }
+  return { ok: false, error: 'Incorrect admin password.' };
+}
+
 // --- CASES PERSISTENCE (CLOUD FIRESTORE + SERVERLESS API + LOCAL FALLBACK) ---
 export async function fetchCases(contact?: string, ownerUid?: string): Promise<DebtCase[]> {
   if (isFirebaseConfigured && firestoreDb) {
