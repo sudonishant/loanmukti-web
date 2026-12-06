@@ -202,12 +202,12 @@ export async function verifyFirebasePhoneOtp(params: {
 }
 
 // --- SERVERLESS EMAIL / TWILIO OTP ---
-export async function sendOtpRequest(identifier: string, role: 'user' | 'admin') {
+export async function sendOtpRequest(identifier: string, role: 'user' | 'admin', name?: string) {
   try {
     const res = await fetch('/api/auth?action=send-otp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, role }),
+      body: JSON.stringify({ identifier, role, name }),
     });
     if (res.headers.get('content-type')?.includes('application/json')) {
       return (await res.json()) as {

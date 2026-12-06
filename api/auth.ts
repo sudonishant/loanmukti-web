@@ -73,6 +73,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   if (action === 'send-otp') {
     const rawIdentifier = String(body.identifier || '').trim().toLowerCase();
+    const userName = String(body.name || '').trim().slice(0, 60) || 'Borrower';
     const role: 'user' | 'admin' = body.role === 'admin' ? 'admin' : 'user';
 
     if (!rawIdentifier || rawIdentifier.length < 4) {
@@ -141,14 +142,42 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         await transporter.sendMail({
           from: `LoanMukti Security <${smtpUser}>`,
           to: rawIdentifier,
-          subject: `Your LoanMukti OTP: ${otp}`,
-          text: `Your 6-digit LoanMukti verification code is ${otp}. Valid for 5 minutes.`,
-          html: `<div style="font-family:Inter,sans-serif;max-width:460px;margin:0 auto;padding:24px;border:2px solid #141414;border-radius:18px;">
-            <h2 style="margin:0 0 8px;color:#141414;">LoanMukti Verification</h2>
-            <p style="color:#6b6b66;font-size:14px;">Use this 6-digit OTP to sign in to your ${role === 'admin' ? 'Admin CRM' : 'User Portal'}:</p>
-            <div style="font-family:monospace;font-size:32px;font-weight:800;letter-spacing:6px;color:#1f3dff;background:#eef1ff;padding:14px 20px;border-radius:12px;text-align:center;margin:16px 0;">${otp}</div>
-            <p style="color:#6b6b66;font-size:12px;margin:0;">Expires in 5 minutes. Do not share this code with anyone.</p>
-          </div>`,
+          subject: `${otp} is your LoanMukti verification OTP`,
+          text: `Namaste ${userName},\n\nYour 6-digit LoanMukti verification code is ${otp}. Valid for 5 minutes.\n\nNever share this OTP with anyone.\n\nLoanMukti · https://loanmukti.neeshant.in`,
+          html: `<!doctype html>
+<html>
+  <body style="margin:0;padding:24px;background-color:#f5f5f3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#141414;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border:2px solid #141414;border-radius:20px;overflow:hidden;">
+      <tr>
+        <td style="background:#1f3dff;padding:22px 26px;color:#ffffff;">
+          <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;">LoanMukti</div>
+          <div style="font-size:11px;font-family:monospace;color:#aadf37;margin-top:4px;letter-spacing:0.08em;">LEGAL-TECH · RBI 2026 ALIGNED</div>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:26px;">
+          <p style="margin:0 0 10px;font-size:15px;font-weight:700;color:#141414;">Namaste ${userName},</p>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#6b6b66;">
+            Use this 6-digit one-time password (OTP) to verify your account and access your private <strong>LoanMukti Borrower Portal</strong>:
+          </p>
+          <div style="background:#eef1ff;border:2px solid #141414;border-radius:14px;padding:18px;text-align:center;margin:0 0 18px;">
+            <div style="font-family:'Courier New',monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#1f3dff;">${otp}</div>
+            <div style="font-size:11px;font-family:monospace;color:#6b6b66;margin-top:6px;">VALID FOR 5 MINUTES</div>
+          </div>
+          <div style="background:#aadf37;border:1.5px solid #141414;border-radius:12px;padding:12px 14px;font-size:12px;color:#141414;line-height:1.45;">
+            <strong>Security Tip:</strong> LoanMukti will never call you to ask for this OTP. Do not share it with any recovery agent or third party.
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:16px 26px;background:#fafaf9;border-top:1px solid #e8e8e4;font-size:11px;color:#6b6b66;line-height:1.5;">
+          <div><strong>LoanMukti</strong> · Author &amp; Managed by Paras Kumar</div>
+          <div style="margin-top:2px;"><a href="https://loanmukti.neeshant.in" style="color:#1f3dff;text-decoration:none;">https://loanmukti.neeshant.in</a> · DPDP Act 2023 Protected</div>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`,
         });
         deliveredExternally = true;
         deliveryMethod = 'email';
