@@ -94,6 +94,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     // Real Email OTP (Gmail SMTP / Resend) or SMS OTP (Twilio)
     let deliveredExternally = false;
     let deliveryMethod: 'email' | 'sms' | null = null;
+    let smtpError = '';
     const smtpUser = process.env.SMTP_USER;
     const smtpPass = process.env.SMTP_PASS;
     const resendKey = process.env.RESEND_API_KEY;
@@ -181,8 +182,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         });
         deliveredExternally = true;
         deliveryMethod = 'email';
-      } catch {
+      } catch (err) {
         deliveredExternally = false;
+        smtpError = err instanceof Error ? err.message : 'SMTP send failed';
+        console.error('SMTP sendMail error:', smtpError);
       }
     } else if (isEmail && resendKey) {
       try {
@@ -207,10 +210,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     if (!deliveredExternally) {
+      const hasSmtp = Boolean(smtpUser && smtpPass);
       return sendJson(res, 503, {
         ok: false,
         error: isEmail
-          ? 'Email OTP service is not configured yet (SMTP_USER / SMTP_PASS missing on Vercel).'
+          ? hasSmtp
+            ? `Email OTP failed via Gmail SMTP: ${smtpError || 'Check SMTP_USER / SMTP_PASS App Password.'}`
+            : 'Email OTP service is not configured yet (SMTP_USER / SMTP_PASS missing on Vercel).'
           : 'Phone SMS OTP requires Firebase Phone Auth (VITE_FIREBASE_*) or Twilio env vars on Vercel.',
       });
     }
