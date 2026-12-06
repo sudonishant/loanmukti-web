@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -11,11 +11,18 @@ import {
   User,
   MapPin,
   Wallet,
+  MessageSquare,
+  Package,
+  Send,
+  Shield,
 } from 'lucide-react';
 import {
   fetchCases,
   createCaseRequest,
+  fetchCaseMessages,
+  sendCaseMessage,
   type DebtCase,
+  type CaseMessage,
 } from '../lib/apiClient';
 import type { AuthSession } from '../lib/session';
 
@@ -34,7 +41,11 @@ const STAGE_LABELS = [
 ];
 
 export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => {
-  const [userCase, setUserCase] = useState<DebtCase | null>(null);
+  const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'chat' | 'security'>('overview');
+  const [cases, setCases] = useState<DebtCase[]>([]);
+  const [selectedCase, setSelectedCase] = useState<DebtCase | null>(null);
+  const [messages, setMessages] = useState<CaseMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [showEnroll, setShowEnroll] = useState(false);
   const [city, setCity] = useState('');
@@ -42,21 +53,32 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   const [missedEmis, setMissedEmis] = useState(2);
   const [loanTypes, setLoanTypes] = useState('Credit Cards & Personal Loan');
   const [saving, setSaving] = useState(false);
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!session) return;
     setLoading(true);
     fetchCases(session.identifier, session.uid).then((list) => {
+      setCases(list);
       if (list.length > 0) {
-        setUserCase(list[0]);
+        setSelectedCase(list[0]);
         setShowEnroll(false);
       } else {
-        setUserCase(null);
+        setSelectedCase(null);
         setShowEnroll(true);
       }
       setLoading(false);
     });
   }, [session]);
+
+  useEffect(() => {
+    if (!selectedCase) return;
+    fetchCaseMessages(selectedCase.id).then(setMessages);
+  }, [selectedCase]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, activeTab]);
 
   const handleEnrollCase = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,7 +87,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
     const res = await createCaseRequest({
       ownerUid: session.uid,
       borrowerName: session.name,
-      contact: session.identifier,
+      contact: session.phone || session.identifier,
       city: city || 'India',
       debtAmount,
       missedEmis,
@@ -73,9 +95,19 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
     });
     setSaving(false);
     if (res.ok && res.caseItem) {
-      setUserCase(res.caseItem);
+      setCases((prev) => [res.caseItem!, ...prev]);
+      setSelectedCase(res.caseItem);
       setShowEnroll(false);
     }
+  };
+
+  const handleSendChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session || !selectedCase || !chatInput.trim()) return;
+    const text = chatInput.trim();
+    setChatInput('');
+    const sent = await sendCaseMessage(selectedCase.id, session.name, text);
+    setMessages((prev) => [...prev, sent]);
   };
 
   if (!session) {
@@ -89,7 +121,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
             OTP-Protected User Portal
           </h1>
           <p className="text-sm text-[#6b6b66] mb-6">
-            Sign in with your 6-digit Mobile or Email OTP to view your profile, live case timeline, OTS savings vault, and document locker.
+            Sign in with your Phone OTP and Gmail/email to view your orders, counselor chat, live case timeline, and security controls.
           </p>
           <Link to="/login" className="btn-3d-blue px-7 py-3 text-sm w-full">
             Login with OTP <ArrowRight className="w-4 h-4" />
@@ -99,15 +131,15 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
     );
   }
 
-  const activeStage = userCase?.stageIndex ?? 0;
+  const activeStage = selectedCase?.stageIndex ?? 0;
   const pct =
-    userCase && userCase.otsTarget > 0
-      ? Math.min(100, Math.round((userCase.savedSoFar / userCase.otsTarget) * 100))
+    selectedCase && selectedCase.otsTarget > 0
+      ? Math.min(100, Math.round((selectedCase.savedSoFar / selectedCase.otsTarget) * 100))
       : 0;
 
   return (
     <div className="bg-white py-10 sm:py-14 px-4 sm:px-6 lg:px-8 min-h-[80vh]">
-      <div className="max-w-6xl mx-auto space-y-8">
+      <div className="max-w-6xl mx-auto space-y-6">
         {/* Logged-in User Profile Header */}
         <div className="tile-box p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4 border-2 border-[#141414]">
           <div className="flex items-center gap-3.5">
@@ -124,8 +156,8 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 {session.name}
               </h1>
               <p className="text-xs font-mono-num text-[#6b6b66]">
-                {session.identifier}
-                {session.uid ? ` · UID: ${session.uid.slice(0, 10)}...` : ''}
+                {session.phone || session.identifier}
+                {session.email ? ` · ${session.email}` : ''}
               </p>
             </div>
           </div>
@@ -137,7 +169,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               className="btn-3d-blue px-4 py-2 text-xs cursor-pointer"
             >
               <PlusCircle className="w-3.5 h-3.5" />
-              {showEnroll ? 'Hide Case Form' : userCase ? 'Add Another Case' : 'Add My Debt Details'}
+              {showEnroll ? 'Hide Case Form' : 'New Case / Order'}
             </button>
             <button
               type="button"
@@ -149,6 +181,33 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
           </div>
         </div>
 
+        {/* Portal Navigation Tabs (Overview, Orders, Chat, Security) */}
+        <div className="flex flex-wrap gap-2 p-1.5 bg-[#f2f2f0] rounded-2xl border-2 border-[#141414] w-fit">
+          {[
+            { id: 'overview', label: 'Overview & Timeline', icon: ShieldCheck },
+            { id: 'orders', label: `Orders & Cases (${cases.length})`, icon: Package },
+            { id: 'chat', label: 'Counselor Chat', icon: MessageSquare },
+            { id: 'security', label: 'Security & DPDP', icon: Shield },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'bg-[#141414] text-white'
+                    : 'text-[#6b6b66] hover:text-[#141414]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Logged-in User Account & Case Summary Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="ink-card p-4 sm:p-5">
@@ -158,7 +217,9 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
             <p className="text-base sm:text-lg font-extrabold text-[#141414] mt-1 truncate">
               {session.name}
             </p>
-            <p className="text-[11px] font-mono-num text-[#6b6b66] truncate">{session.identifier}</p>
+            <p className="text-[11px] font-mono-num text-[#6b6b66] truncate">
+              {session.email || session.identifier}
+            </p>
           </div>
 
           <div className="ink-card p-4 sm:p-5">
@@ -166,10 +227,10 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               <MapPin className="w-3.5 h-3.5 text-[#1f3dff]" /> Location &amp; Status
             </p>
             <p className="text-base sm:text-lg font-extrabold text-[#141414] mt-1">
-              {userCase?.city || 'India'}
+              {selectedCase?.city || 'India'}
             </p>
             <p className="text-[11px] font-mono-num text-[#1aa451] font-bold">
-              {userCase?.status || 'PENDING ENROLLMENT'}
+              {selectedCase?.status || 'READY TO ENROLL'}
             </p>
           </div>
 
@@ -178,10 +239,10 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               <Wallet className="w-3.5 h-3.5" /> Enrolled Debt
             </p>
             <p className="text-lg sm:text-2xl font-extrabold font-mono-num text-[#1f3dff] mt-1">
-              {userCase ? `₹${userCase.debtAmount.toLocaleString('en-IN')}` : '—'}
+              {selectedCase ? `₹${selectedCase.debtAmount.toLocaleString('en-IN')}` : '—'}
             </p>
             <p className="text-[11px] font-mono-num text-[#6b6b66]">
-              {userCase ? `${userCase.missedEmis} missed EMI(s)` : 'Add debt details below'}
+              {selectedCase ? `${selectedCase.missedEmis} missed EMI(s)` : 'Add details below'}
             </p>
           </div>
 
@@ -190,10 +251,10 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               <ShieldCheck className="w-3.5 h-3.5" /> Est. OTS Target
             </p>
             <p className="text-lg sm:text-2xl font-extrabold font-mono-num text-[#141414] mt-1">
-              {userCase ? `₹${userCase.otsTarget.toLocaleString('en-IN')}` : '—'}
+              {selectedCase ? `₹${selectedCase.otsTarget.toLocaleString('en-IN')}` : '—'}
             </p>
             <p className="text-[11px] font-mono-num text-[#141414]/80">
-              {userCase ? `Priority: ${userCase.priority}` : 'Save to Firebase'}
+              {selectedCase ? `Priority: ${selectedCase.priority}` : 'Save to Firebase'}
             </p>
           </div>
         </div>
@@ -203,10 +264,11 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
           <form onSubmit={handleEnrollCase} className="ink-card p-6 sm:p-8 space-y-4">
             <div>
               <h2 className="font-display text-xl font-extrabold text-[#141414]">
-                Save Your Debt Case to Firebase
+                Create Debt Relief Order / Case
               </h2>
               <p className="text-xs text-[#6b6b66] mt-0.5">
-                Linked to {session.name} ({session.identifier}). Your data is saved safely in Cloud Firestore.
+                Linked to {session.name} ({session.phone || session.identifier}
+                {session.email ? ` · ${session.email}` : ''}). Saved in Cloud Firestore.
               </p>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
@@ -257,7 +319,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 disabled={saving}
                 className="btn-3d-blue h-10 text-xs cursor-pointer disabled:opacity-50"
               >
-                {saving ? 'Saving...' : 'Save to Firebase'}
+                {saving ? 'Saving...' : 'Save Order to Firebase'}
               </button>
             </div>
           </form>
@@ -267,7 +329,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
           <div className="ink-card p-10 text-center text-sm font-mono-num text-[#6b6b66]">
             Loading your encrypted case record from Firebase...
           </div>
-        ) : userCase ? (
+        ) : activeTab === 'overview' && selectedCase ? (
           <div className="grid lg:grid-cols-12 gap-6">
             {/* Live Case Timeline */}
             <div className="lg:col-span-7 ink-card p-6 sm:p-8 space-y-6">
@@ -277,11 +339,11 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                     Live Case Timeline
                   </h2>
                   <p className="text-xs text-[#6b6b66] mt-0.5">
-                    {userCase.loanTypes} · {userCase.city}
+                    {selectedCase.loanTypes} · {selectedCase.city}
                   </p>
                 </div>
                 <span className="font-mono-num text-xs font-bold px-3 py-1 rounded-full bg-[#AADF37] border border-[#141414]">
-                  #{userCase.id}
+                  #{selectedCase.id}
                 </span>
               </div>
 
@@ -321,12 +383,12 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 })}
               </div>
 
-              {userCase.counselorNote && (
+              {selectedCase.counselorNote && (
                 <div className="rounded-2xl bg-[#f2f2f0] p-4 text-xs text-[#141414]">
                   <span className="font-mono-num font-bold uppercase text-[#1f3dff] block mb-1">
                     Case Status Note
                   </span>
-                  {userCase.counselorNote}
+                  {selectedCase.counselorNote}
                 </div>
               )}
             </div>
@@ -341,7 +403,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   <ShieldCheck className="w-5 h-5 text-[#1f3dff]" />
                 </div>
                 <p className="text-xs font-mono-num text-[#6b6b66]">
-                  Target Settlement Fund: ₹{userCase.otsTarget.toLocaleString('en-IN')}
+                  Target Settlement Fund: ₹{selectedCase.otsTarget.toLocaleString('en-IN')}
                 </p>
                 <div className="w-full h-3 rounded-full bg-[#e8e8e4] overflow-hidden">
                   <div
@@ -350,7 +412,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   />
                 </div>
                 <p className="text-xs font-mono-num font-bold text-[#1f3dff]">
-                  ₹{userCase.savedSoFar.toLocaleString('en-IN')} Saved ({pct}%)
+                  ₹{selectedCase.savedSoFar.toLocaleString('en-IN')} Saved ({pct}%)
                 </p>
               </div>
 
@@ -359,7 +421,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   Your Document Locker
                 </h3>
                 {[
-                  `${session.name.replace(/\s+/g, '_')}_Case_${userCase.id}.pdf`,
+                  `${session.name.replace(/\s+/g, '_')}_Case_${selectedCase.id}.pdf`,
                   'RBI_Nodal_Complaint_Template.pdf',
                   'Written_Client_Agreement.pdf',
                 ].map((doc, i) => (
@@ -377,6 +439,151 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+        ) : activeTab === 'orders' ? (
+          <div className="ink-card p-6 sm:p-8 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-extrabold text-[#141414]">
+                Your Enrolled Orders &amp; Debt Cases
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowEnroll(true)}
+                className="btn-3d-blue px-4 py-2 text-xs cursor-pointer"
+              >
+                + Add Order
+              </button>
+            </div>
+            {cases.length === 0 ? (
+              <p className="text-sm text-[#6b6b66]">
+                No orders yet. Click &ldquo;+ Add Order&rdquo; to enroll your first debt relief case.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {cases.map((c) => (
+                  <div
+                    key={c.id}
+                    onClick={() => {
+                      setSelectedCase(c);
+                      setActiveTab('overview');
+                    }}
+                    className={`p-4 rounded-2xl border-2 cursor-pointer transition flex flex-wrap items-center justify-between gap-3 ${
+                      selectedCase?.id === c.id
+                        ? 'border-[#1f3dff] bg-[#eef1ff]/50'
+                        : 'border-[#e8e8e4] hover:border-[#141414]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono-num text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#141414] text-white">
+                          #{c.id}
+                        </span>
+                        <span className="font-mono-num text-xs font-bold text-[#1f3dff]">{c.status}</span>
+                      </div>
+                      <p className="font-bold text-sm text-[#141414] mt-1">
+                        {c.loanTypes} · {c.city}
+                      </p>
+                      <p className="text-xs text-[#6b6b66]">{c.counselorNote}</p>
+                    </div>
+                    <div className="text-right font-mono-num">
+                      <p className="text-sm font-extrabold text-[#141414]">
+                        ₹{c.debtAmount.toLocaleString('en-IN')}
+                      </p>
+                      <p className="text-[11px] text-[#1aa451] font-bold">
+                        OTS Target: ₹{c.otsTarget.toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : activeTab === 'chat' ? (
+          <div className="ink-card p-6 sm:p-8 flex flex-col h-[480px]">
+            <div className="flex items-center justify-between pb-4 border-b border-[#e8e8e4]">
+              <div>
+                <h2 className="font-display text-xl font-extrabold text-[#141414]">
+                  Counselor Chat {selectedCase ? `· #${selectedCase.id}` : ''}
+                </h2>
+                <p className="text-xs text-[#6b6b66]">
+                  Encrypted case communication synced with Firebase
+                </p>
+              </div>
+              <span className="text-[11px] font-mono-num font-bold px-3 py-1 rounded-full bg-[#AADF37] border border-[#141414]">
+                DPDP PROTECTED
+              </span>
+            </div>
+
+            {!selectedCase ? (
+              <div className="flex-1 flex items-center justify-center text-sm text-[#6b6b66]">
+                Please create/select a debt case first to start chatting with your counselor.
+              </div>
+            ) : (
+              <>
+                <div className="flex-1 overflow-y-auto py-4 space-y-3">
+                  {messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                    >
+                      <div
+                        className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm ${
+                          m.sender === 'user'
+                            ? 'bg-[#1f3dff] text-white'
+                            : 'bg-[#f2f2f0] text-[#141414] border border-[#e8e8e4]'
+                        }`}
+                      >
+                        <p className="text-[10px] font-mono-num opacity-75 mb-1">
+                          {m.senderName}
+                        </p>
+                        <p>{m.text}</p>
+                      </div>
+                    </div>
+                  ))}
+                  <div ref={chatEndRef} />
+                </div>
+
+                <form onSubmit={handleSendChat} className="pt-3 border-t border-[#e8e8e4] flex gap-2">
+                  <input
+                    type="text"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Type recovery call update or question..."
+                    className="flex-1 px-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
+                  />
+                  <button type="submit" className="btn-3d-blue px-5 text-xs cursor-pointer">
+                    <Send className="w-3.5 h-3.5" /> Send
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        ) : activeTab === 'security' ? (
+          <div className="grid sm:grid-cols-2 gap-5">
+            <div className="ink-card p-6 space-y-3">
+              <h2 className="font-display text-lg font-extrabold text-[#141414]">
+                Session &amp; Identity Security
+              </h2>
+              <ul className="space-y-2 text-xs text-[#141414]">
+                <li><strong>Account Name:</strong> {session.name}</li>
+                <li><strong>Verified Phone:</strong> {session.phone || session.identifier}</li>
+                <li><strong>Linked Email:</strong> {session.email || 'Not provided'}</li>
+                <li><strong>Auth Provider:</strong> {session.provider === 'firebase-phone' ? 'Firebase Phone Auth' : 'HMAC-SHA256 Signed OTP'}</li>
+                <li><strong>UID:</strong> <span className="font-mono-num">{session.uid || 'Session-scoped'}</span></li>
+              </ul>
+            </div>
+
+            <div className="ink-card p-6 space-y-3">
+              <h2 className="font-display text-lg font-extrabold text-[#141414]">
+                DPDP Act 2023 &amp; Privacy Controls
+              </h2>
+              <ul className="space-y-2 text-xs text-[#6b6b66]">
+                <li className="text-[#141414]">✓ <strong>PAN Auto-Masking:</strong> Active (`XXXXX1234F`)</li>
+                <li className="text-[#141414]">✓ <strong>Zero-Knowledge Tools:</strong> CIBIL &amp; RBI PDFs run 100% locally in browser</li>
+                <li className="text-[#141414]">✓ <strong>Firestore Owner Isolation:</strong> Strictly scoped to your `ownerUid`</li>
+                <li className="text-[#141414]">✓ <strong>Consent Version:</strong> `LM-DPDP-2026-v1.0`</li>
+              </ul>
             </div>
           </div>
         ) : null}

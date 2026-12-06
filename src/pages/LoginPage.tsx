@@ -5,6 +5,7 @@ import type { ConfirmationResult } from 'firebase/auth';
 import {
   ShieldCheck,
   Smartphone,
+  Mail,
   ArrowRight,
   CheckCircle2,
   User,
@@ -30,7 +31,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [authChannel, setAuthChannel] = useState<'phone' | 'email'>('phone');
   const [step, setStep] = useState<'identifier' | 'otp'>('identifier');
   const [fullName, setFullName] = useState('');
-  const [identifier, setIdentifier] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [challengeToken, setChallengeToken] = useState('');
   const [firebaseConfirm, setFirebaseConfirm] = useState<ConfirmationResult | null>(null);
@@ -48,17 +50,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const clean = identifier.trim();
+
+    if (sanitizeText(fullName, 60).length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+
+    if (!isValidEmail(email.trim())) {
+      setError('Please enter a valid Gmail / Email address.');
+      return;
+    }
 
     if (authChannel === 'phone') {
-      if (!isValidIndianPhone(clean)) {
-        setError('Enter a valid 10-digit Indian mobile number (e.g. 9876543210 or +919876543210).');
+      const cleanPhone = phone.trim();
+      if (!isValidIndianPhone(cleanPhone)) {
+        setError('Enter a valid 10-digit Indian mobile number (e.g. 9876543210).');
         return;
       }
 
       setLoading(true);
       if (isFirebaseConfigured) {
-        const fbRes = await sendFirebasePhoneOtp(clean, 'lm-recaptcha-container');
+        const fbRes = await sendFirebasePhoneOtp(cleanPhone, 'lm-recaptcha-container');
         setLoading(false);
         if (!fbRes.ok || !fbRes.confirmationResult) {
           setError(fbRes.error || 'Could not send Phone OTP via Firebase.');
@@ -71,7 +83,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         return;
       }
 
-      const apiRes = await sendOtpRequest(clean, 'user');
+      const apiRes = await sendOtpRequest(cleanPhone, 'user');
       setLoading(false);
       if (!apiRes.ok || !apiRes.challengeToken) {
         setError(apiRes.error || 'Phone OTP could not be sent.');
@@ -84,13 +96,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       return;
     }
 
-    if (!isValidEmail(clean)) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-
+    // Email OTP fallback channel
     setLoading(true);
-    const res = await sendOtpRequest(clean, 'user');
+    const res = await sendOtpRequest(email.trim(), 'user');
     setLoading(false);
 
     if (!res.ok || !res.challengeToken) {
@@ -120,6 +128,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         confirmationResult: firebaseConfirm,
         otp: otp.trim(),
         name: sanitizeText(fullName, 60),
+        email: email.trim().toLowerCase(),
         role: 'user',
       });
       setLoading(false);
@@ -132,10 +141,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       return;
     }
 
+    const activeIdentifier = authChannel === 'phone' ? phone.trim() : email.trim();
     const res = await verifyOtpRequest({
-      identifier: identifier.trim(),
+      identifier: activeIdentifier,
       otp: otp.trim(),
       name: sanitizeText(fullName, 60),
+      email: email.trim().toLowerCase(),
+      phone: phone.trim(),
       role: 'user',
       challengeToken,
     });
@@ -148,6 +160,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
     const session: AuthSession = {
       ...res.user,
+      phone: phone.trim() || undefined,
+      email: email.trim().toLowerCase(),
       token: res.token,
     };
     onLoginSuccess(session);
@@ -171,32 +185,32 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 LoanMukti
               </span>
               <span className="text-[11px] font-mono-num text-[#1f3dff] font-bold">
-                OTP-VERIFIED USER PORTAL
+                PHONE OTP + GMAIL VERIFIED
               </span>
             </div>
           </div>
 
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold leading-[1.06] text-[#141414]">
-            Phone &amp; Email OTP.{' '}
-            <span className="text-[#8c8c87]">Saved Safely in Firebase.</span>
+            Verify Phone OTP.{' '}
+            <span className="text-[#8c8c87]">Unlock Your Case Portal.</span>
           </h1>
 
           <p className="text-sm text-[#6b6b66] leading-relaxed">
-            Verify with your Indian mobile number (+91) or email OTP to access your personal LoanMukti portal, track your 6-stage settlement timeline, and manage your case details.
+            Create or access your LoanMukti account using your mobile number OTP and Gmail/email. View your orders, counselor chat, OTS progress, and DPDP 2023 security controls in one place.
           </p>
 
           <div className="space-y-2.5 text-xs font-medium text-[#141414]">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
-              <span>Firebase Phone Auth (SMS OTP) &amp; Email OTP</span>
+              <span>Phone OTP Verification + Email Linked</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
-              <span>Cloud Firestore Case &amp; Profile Sync</span>
+              <span>Live Orders, Case Timeline &amp; Counselor Chat</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
-              <span>DPDP Act 2023 Protected</span>
+              <span>Cloud Firestore Sync · DPDP 2023 Protected</span>
             </div>
           </div>
         </div>
@@ -213,7 +227,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 type="button"
                 onClick={() => {
                   setAuthChannel('phone');
-                  setIdentifier('');
                   setError('');
                 }}
                 className={`py-2.5 rounded-full text-xs font-bold transition cursor-pointer ${
@@ -222,13 +235,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                     : 'text-[#6b6b66] hover:text-[#141414]'
                 }`}
               >
-                📱 Mobile Phone OTP
+                📱 Verify via Phone OTP
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setAuthChannel('email');
-                  setIdentifier('');
                   setError('');
                 }}
                 className={`py-2.5 rounded-full text-xs font-bold transition cursor-pointer ${
@@ -237,7 +249,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                     : 'text-[#6b6b66] hover:text-[#141414]'
                 }`}
               >
-                ✉️ Email OTP
+                ✉️ Verify via Email OTP
               </button>
             </div>
           )}
@@ -245,17 +257,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
           <div className="mb-6">
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#141414]">
               {step === 'identifier'
-                ? authChannel === 'phone'
-                  ? 'Login with Phone OTP'
-                  : 'Login with Email OTP'
+                ? 'Create Account / Login with OTP'
                 : 'Enter 6-Digit OTP'}
             </h2>
             <p className="text-xs sm:text-sm text-[#6b6b66] mt-1">
               {step === 'identifier'
-                ? authChannel === 'phone'
-                  ? 'Enter your 10-digit Indian mobile number to receive an SMS OTP.'
-                  : 'Enter your email address to receive a 6-digit verification code.'
-                : `Enter the 6-digit code sent to ${identifier}.`}
+                ? 'Enter your name, mobile number, and Gmail/email to verify via OTP.'
+                : `Enter the 6-digit code sent to ${authChannel === 'phone' ? phone : email}.`}
             </p>
           </div>
 
@@ -263,7 +271,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             <form onSubmit={handleSendOtp} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#141414] mb-1.5">
-                  Your Full Name
+                  Full Name
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-[#6b6b66] absolute left-3.5 top-3" />
@@ -280,16 +288,33 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
               <div>
                 <label className="block text-xs font-bold text-[#141414] mb-1.5">
-                  {authChannel === 'phone' ? 'Indian Mobile Number (+91)' : 'Email Address'}
+                  Indian Mobile Number (+91) {authChannel === 'phone' && <span className="text-[#1f3dff]">(OTP sent here)</span>}
                 </label>
                 <div className="relative">
                   <Smartphone className="w-4 h-4 text-[#6b6b66] absolute left-3.5 top-3" />
                   <input
-                    type={authChannel === 'phone' ? 'tel' : 'email'}
+                    type="tel"
+                    required={authChannel === 'phone'}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="9876543210"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] bg-[#fafaf9] text-sm outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#141414] mb-1.5">
+                  Gmail / Email Address {authChannel === 'email' && <span className="text-[#1f3dff]">(OTP sent here)</span>}
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#6b6b66] absolute left-3.5 top-3" />
+                  <input
+                    type="email"
                     required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder={authChannel === 'phone' ? '9876543210' : 'you@gmail.com'}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@gmail.com"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] bg-[#fafaf9] text-sm outline-none"
                   />
                 </div>
@@ -306,7 +331,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 disabled={loading}
                 className="btn-3d-blue w-full h-12 text-sm cursor-pointer disabled:opacity-50"
               >
-                {loading ? 'Sending OTP...' : 'Send 6-Digit OTP'}
+                {loading
+                  ? 'Sending OTP...'
+                  : authChannel === 'phone'
+                  ? 'Send Phone OTP'
+                  : 'Send Email OTP'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -321,7 +350,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 </p>
                 <p className="text-[#6b6b66] mt-0.5">
                   Check your {deliveryMode === 'sms' ? 'SMS messages' : 'inbox (or spam)'} for{' '}
-                  <strong>{identifier}</strong>.
+                  <strong>{authChannel === 'phone' ? phone : email}</strong>.
                 </p>
               </div>
 
@@ -369,7 +398,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   }}
                   className="font-semibold text-[#6b6b66] hover:text-[#141414] cursor-pointer"
                 >
-                  ← Change phone / email
+                  ← Change details
                 </button>
                 <button
                   type="button"

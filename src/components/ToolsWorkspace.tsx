@@ -190,9 +190,9 @@ export const ToolsWorkspace: React.FC = () => {
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#A54E2D] mb-2">
             Crafted Free Legal-Tech Suite
           </p>
-          <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#110503] mb-3 leading-tight">
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#110503] mb-3 leading-tight">
             Take Control Before You Pay a Single Rupee
-          </h2>
+          </h1>
           <p className="text-[#675440] text-base">
             Calculate your estimated OTS savings, generate an RBI Ombudsman complaint PDF, or analyze your credit report privately in your browser.
           </p>

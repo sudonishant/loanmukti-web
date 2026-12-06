@@ -41,7 +41,16 @@ export interface DebtCase {
   updatedAt: string;
 }
 
+export interface CaseMessage {
+  id: string;
+  sender: 'user' | 'counselor';
+  senderName: string;
+  text: string;
+  createdAt: string;
+}
+
 const LOCAL_CASES_KEY = 'lm_local_cases_v1';
+const LOCAL_CHAT_KEY = 'lm_local_chat_v1';
 
 const SEED_CASES: DebtCase[] = [
   {
@@ -146,11 +155,13 @@ export async function verifyFirebasePhoneOtp(params: {
   confirmationResult: ConfirmationResult;
   otp: string;
   name?: string;
+  email?: string;
   role: 'user' | 'admin';
 }): Promise<{ ok: boolean; user?: AuthSession; error?: string }> {
   try {
     const cred = await params.confirmationResult.confirm(params.otp.trim());
     const phone = cred.user.phoneNumber || '';
+    const email = params.email?.trim().toLowerCase() || '';
     const displayName =
       params.name?.trim() ||
       (params.role === 'admin' ? 'LoanMukti Admin' : 'Verified Borrower');
@@ -162,6 +173,7 @@ export async function verifyFirebasePhoneOtp(params: {
         {
           uid: cred.user.uid,
           phone,
+          ...(email ? { email } : {}),
           name: displayName,
           role: params.role,
           consent: createConsentRecord('Phone OTP Authentication'),
@@ -174,6 +186,8 @@ export async function verifyFirebasePhoneOtp(params: {
     const session: AuthSession = {
       uid: cred.user.uid,
       identifier: phone,
+      phone,
+      ...(email ? { email } : {}),
       name: displayName,
       role: params.role,
       token,
@@ -217,6 +231,8 @@ export async function verifyOtpRequest(params: {
   identifier: string;
   otp: string;
   name?: string;
+  email?: string;
+  phone?: string;
   role: 'user' | 'admin';
   challengeToken: string;
 }) {
@@ -234,8 +250,12 @@ export async function verifyOtpRequest(params: {
         error?: string;
       };
       if (data.ok && data.user && data.token) {
+        const emailVal = params.email?.trim().toLowerCase() || (data.user.identifier.includes('@') ? data.user.identifier : undefined);
+        const phoneVal = params.phone?.trim() || (!data.user.identifier.includes('@') ? data.user.identifier : undefined);
         const session: AuthSession = {
           ...data.user,
+          ...(phoneVal ? { phone: phoneVal } : {}),
+          ...(emailVal ? { email: emailVal } : {}),
           token: data.token,
           provider: 'otp-api',
         };
@@ -247,6 +267,8 @@ export async function verifyOtpRequest(params: {
             doc(firestoreDb, 'users', safeId),
             {
               identifier: data.user.identifier,
+              ...(phoneVal ? { phone: phoneVal } : {}),
+              ...(emailVal ? { email: emailVal } : {}),
               name: data.user.name,
               role: data.user.role,
               consent: createConsentRecord('OTP Authentication'),
@@ -408,4 +430,70 @@ export async function updateCaseRequest(input: {
   all[idx] = updatedCase;
   setLocalCases(all);
   return { ok: true, caseItem: updatedCase };
+}
+
+// --- CASE COUNSELOR CHAT (CLOUD FIRESTORE + LOCAL FALLBACK) ---
+export async function fetchCaseMessages(caseId: string): Promise<CaseMessage[]> {
+  if (isFirebaseConfigured && firestoreDb) {
+    try {
+      const q = query(
+        collection(firestoreDb, 'cases', caseId, 'messages'),
+        orderBy('createdAt', 'asc')
+      );
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        return snap.docs.map((d) => d.data() as CaseMessage);
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  try {
+    const raw = localStorage.getItem(`${LOCAL_CHAT_KEY}_${caseId}`);
+    if (raw) return JSON.parse(raw) as CaseMessage[];
+  } catch {
+    // ignore
+  }
+
+  return [
+    {
+      id: 'welcome-msg',
+      sender: 'counselor',
+      senderName: 'LoanMukti Legal Desk',
+      text: 'Welcome to your encrypted case room. Share any recovery call details, demand notices, or settlement questions here.',
+      createdAt: new Date().toISOString(),
+    },
+  ];
+}
+
+export async function sendCaseMessage(
+  caseId: string,
+  senderName: string,
+  text: string
+): Promise<CaseMessage> {
+  const msg: CaseMessage = {
+    id: `msg-${Date.now()}`,
+    sender: 'user',
+    senderName,
+    text,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (isFirebaseConfigured && firestoreDb) {
+    try {
+      await setDoc(doc(firestoreDb, 'cases', caseId, 'messages', msg.id), msg);
+    } catch {
+      // fall through to local
+    }
+  }
+
+  const existing = await fetchCaseMessages(caseId);
+  const next = existing.some((m) => m.id === msg.id) ? existing : [...existing, msg];
+  try {
+    localStorage.setItem(`${LOCAL_CHAT_KEY}_${caseId}`, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return msg;
 }

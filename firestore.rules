@@ -17,6 +17,7 @@ service cloud.firestore {
     //   - uid: string (optional, 1..128 chars, immutable, must match {userId}) - Firebase Auth UID
     //   - phone: string (optional, 0..32 chars) - Phone number
     //   - identifier: string (optional, 3..160 chars) - Phone or email login identifier
+    //   - email: string (optional, 3..160 chars) - User email address
     //   - consent: map (optional, DPDP consent audit record)
     //   - lastLoginAt: string (optional, ISO 8601 date string, <= 40 chars)
     //
@@ -116,12 +117,13 @@ service cloud.firestore {
 
     function isValidUser(data, userId) {
       return hasRequiredFields(['name', 'role']) &&
-             hasOnlyAllowedFields(['uid', 'phone', 'identifier', 'name', 'role', 'consent', 'lastLoginAt']) &&
+             hasOnlyAllowedFields(['uid', 'phone', 'identifier', 'email', 'name', 'role', 'consent', 'lastLoginAt']) &&
              validStringLength(data.name, 1, 120) &&
              data.role in ['user', 'admin'] &&
              (!('uid' in data) || (validStringLength(data.uid, 1, 128) && data.uid == userId)) &&
              (!('phone' in data) || validStringLength(data.phone, 0, 32)) &&
              (!('identifier' in data) || validStringLength(data.identifier, 3, 160)) &&
+             (!('email' in data) || validStringLength(data.email, 3, 160)) &&
              (!('consent' in data) || isValidConsent(data.consent)) &&
              (!('lastLoginAt' in data) || isValidDateString(data.lastLoginAt));
     }
@@ -202,6 +204,17 @@ service cloud.firestore {
              ]);
     }
 
+    function isValidCaseMessage(data, messageId) {
+      return hasRequiredFields(['id', 'sender', 'senderName', 'text', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'sender', 'senderName', 'text', 'createdAt']) &&
+             data.id is string &&
+             data.id == messageId &&
+             data.sender == 'user' &&
+             validStringLength(data.senderName, 1, 120) &&
+             validStringLength(data.text, 1, 2000) &&
+             isValidDateString(data.createdAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -249,6 +262,22 @@ service cloud.firestore {
 
       // Prevent client-side deletion of case records
       allow delete: if false;
+    }
+
+    // Portal Counselor Chat messages subcollection
+    match /cases/{caseId}/messages/{messageId} {
+      // Only the parent case owner or an admin may read messages
+      allow read: if isAuthenticated() &&
+                     (get(/databases/$(database)/documents/cases/$(caseId)).data.ownerUid == request.auth.uid ||
+                      isAdmin());
+
+      // Only the parent case owner may create 'user' messages with valid schema
+      allow create: if isAuthenticated() &&
+                       get(/databases/$(database)/documents/cases/$(caseId)).data.ownerUid == request.auth.uid &&
+                       isValidCaseMessage(request.resource.data, messageId);
+
+      // Messages are append-only; prevent client-side updates or deletions
+      allow update, delete: if false;
     }
 
     // Default deny-all rule for any other collections/documents

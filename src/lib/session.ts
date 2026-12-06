@@ -1,6 +1,8 @@
 export interface AuthSession {
   uid?: string;
   identifier: string;
+  phone?: string;
+  email?: string;
   name: string;
   role: 'user' | 'admin';
   token: string;
