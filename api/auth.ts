@@ -90,13 +90,46 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const encoded = b64url(JSON.stringify(payload));
     const challengeToken = `${encoded}.${sign(encoded)}`;
 
-    // Real Email OTP delivery via Gmail SMTP (or Resend if configured)
+    // Real Email OTP (Gmail SMTP / Resend) or SMS OTP (Twilio)
     let deliveredExternally = false;
+    let deliveryMethod: 'email' | 'sms' | null = null;
     const smtpUser = process.env.SMTP_USER;
     const smtpPass = process.env.SMTP_PASS;
     const resendKey = process.env.RESEND_API_KEY;
+    const twilioSid = process.env.TWILIO_ACCOUNT_SID;
+    const twilioToken = process.env.TWILIO_AUTH_TOKEN;
+    const twilioFrom = process.env.TWILIO_PHONE_NUMBER;
+    const isEmail = rawIdentifier.includes('@');
 
-    if (smtpUser && smtpPass && rawIdentifier.includes('@')) {
+    if (!isEmail && twilioSid && twilioToken && twilioFrom) {
+      try {
+        const cleanedPhone = rawIdentifier.replace(/[\s-]/g, '');
+        const e164Phone = cleanedPhone.startsWith('+')
+          ? cleanedPhone
+          : `+91${cleanedPhone.replace(/^0+/, '')}`;
+        const authHeader = Buffer.from(`${twilioSid}:${twilioToken}`).toString('base64');
+        const formBody = new URLSearchParams({
+          To: e164Phone,
+          From: twilioFrom,
+          Body: `Your LoanMukti verification OTP is ${otp}. Valid for 5 minutes. Do not share it.`,
+        });
+        const smsRes = await fetch(
+          `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Basic ${authHeader}`,
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: formBody.toString(),
+          }
+        );
+        deliveredExternally = smsRes.ok;
+        if (deliveredExternally) deliveryMethod = 'sms';
+      } catch {
+        deliveredExternally = false;
+      }
+    } else if (isEmail && smtpUser && smtpPass) {
       try {
         const transporter = nodemailer.createTransport({
           service: 'gmail',
@@ -118,10 +151,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           </div>`,
         });
         deliveredExternally = true;
+        deliveryMethod = 'email';
       } catch {
         deliveredExternally = false;
       }
-    } else if (resendKey && rawIdentifier.includes('@')) {
+    } else if (isEmail && resendKey) {
       try {
         const mailRes = await fetch('https://api.resend.com/emails', {
           method: 'POST',
@@ -137,6 +171,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           }),
         });
         deliveredExternally = mailRes.ok;
+        if (deliveredExternally) deliveryMethod = 'email';
       } catch {
         deliveredExternally = false;
       }
@@ -145,9 +180,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (!deliveredExternally) {
       return sendJson(res, 503, {
         ok: false,
-        error: rawIdentifier.includes('@')
+        error: isEmail
           ? 'Email OTP service is not configured yet (SMTP_USER / SMTP_PASS missing on Vercel).'
-          : 'SMS OTP gateway is not configured yet. Please login with your Email address to receive OTP.',
+          : 'Phone SMS OTP requires Firebase Phone Auth (VITE_FIREBASE_*) or Twilio env vars on Vercel.',
       });
     }
 
@@ -155,7 +190,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       ok: true,
       challengeToken,
       expiresInSec: 300,
-      deliveryMode: 'email',
+      deliveryMode: deliveryMethod,
     });
   }
 

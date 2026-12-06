@@ -42,7 +42,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   useEffect(() => {
     if (!session) return;
     setLoading(true);
-    fetchCases(session.identifier).then((list) => {
+    fetchCases(session.identifier, session.uid).then((list) => {
       if (list.length > 0) {
         setUserCase(list[0]);
       } else {
@@ -71,6 +71,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
     e.preventDefault();
     if (!session) return;
     const res = await createCaseRequest({
+      ownerUid: session.uid,
       borrowerName: session.name,
       contact: session.identifier,
       city: city || 'India',

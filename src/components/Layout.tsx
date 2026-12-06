@@ -234,6 +234,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, userEmail, userRole })
             <p className="leading-relaxed">
               <strong className="text-white">Regulatory Disclaimer:</strong> LoanMukti is an independent debt resolution and legal-tech consultancy. We are not a bank, NBFC, or RBI-registered lending institution, and we do not provide loans. One-Time Settlement (OTS) negatively impacts your credit/CIBIL score.
             </p>
+            <p className="font-mono-num text-[11px] font-bold text-[#AADF37]">
+              Author &amp; Managed by: Paras Kumar
+            </p>
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono-num text-[11px] text-white/80">
               <span>© {new Date().getFullYear()} LoanMukti</span>
               <span className="inline-flex items-center gap-1.5">

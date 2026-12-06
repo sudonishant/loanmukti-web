@@ -1,12 +1,31 @@
-export interface AuthSession {
-  identifier: string;
-  name: string;
-  role: 'user' | 'admin';
-  token: string;
-}
+import {
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  type ConfirmationResult,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDocs,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import {
+  firebaseAuth,
+  firestoreDb,
+  isFirebaseConfigured,
+} from './firebaseConfig';
+import { createConsentRecord } from './security';
+import { getSavedSession, saveSession, type AuthSession } from './session';
+
+export { getSavedSession, saveSession, type AuthSession };
 
 export interface DebtCase {
   id: string;
+  ownerUid?: string;
   borrowerName: string;
   contact: string;
   city: string;
@@ -22,14 +41,13 @@ export interface DebtCase {
   updatedAt: string;
 }
 
-const SESSION_KEY = 'lm_auth_session_v1';
 const LOCAL_CASES_KEY = 'lm_local_cases_v1';
 
 const SEED_CASES: DebtCase[] = [
   {
     id: 'LM-9041',
     borrowerName: 'Amit Sharma',
-    contact: '+91 98201 44210',
+    contact: '+919820144210',
     city: 'Mumbai',
     debtAmount: 850000,
     missedEmis: 3,
@@ -61,7 +79,7 @@ const SEED_CASES: DebtCase[] = [
   {
     id: 'LM-9043',
     borrowerName: 'Vikas Yadav',
-    contact: '+91 97112 88304',
+    contact: '+919711288304',
     city: 'Delhi NCR',
     debtAmount: 480000,
     missedEmis: 1,
@@ -76,21 +94,10 @@ const SEED_CASES: DebtCase[] = [
   },
 ];
 
-export function getSavedSession(): AuthSession | null {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as AuthSession) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveSession(session: AuthSession | null): void {
-  if (!session) {
-    localStorage.removeItem(SESSION_KEY);
-  } else {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  }
+export function formatE164IndianPhone(phone: string): string {
+  const cleaned = phone.replace(/[\s-]/g, '');
+  if (cleaned.startsWith('+')) return cleaned;
+  return `+91${cleaned.replace(/^0+/, '')}`;
 }
 
 function getLocalCases(): DebtCase[] {
@@ -108,6 +115,79 @@ function setLocalCases(cases: DebtCase[]): void {
   localStorage.setItem(LOCAL_CASES_KEY, JSON.stringify(cases));
 }
 
+// --- FIREBASE PHONE OTP ---
+let activeVerifier: RecaptchaVerifier | null = null;
+
+export async function sendFirebasePhoneOtp(
+  phone: string,
+  containerId = 'lm-recaptcha-container'
+): Promise<{ ok: boolean; confirmationResult?: ConfirmationResult; error?: string }> {
+  if (!firebaseAuth) {
+    return { ok: false, error: 'Firebase Auth is not configured.' };
+  }
+  try {
+    if (activeVerifier) {
+      activeVerifier.clear();
+      activeVerifier = null;
+    }
+    activeVerifier = new RecaptchaVerifier(firebaseAuth, containerId, {
+      size: 'invisible',
+    });
+    const e164 = formatE164IndianPhone(phone);
+    const confirmationResult = await signInWithPhoneNumber(firebaseAuth, e164, activeVerifier);
+    return { ok: true, confirmationResult };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to send Firebase Phone OTP.';
+    return { ok: false, error: message };
+  }
+}
+
+export async function verifyFirebasePhoneOtp(params: {
+  confirmationResult: ConfirmationResult;
+  otp: string;
+  name?: string;
+  role: 'user' | 'admin';
+}): Promise<{ ok: boolean; user?: AuthSession; error?: string }> {
+  try {
+    const cred = await params.confirmationResult.confirm(params.otp.trim());
+    const phone = cred.user.phoneNumber || '';
+    const displayName =
+      params.name?.trim() ||
+      (params.role === 'admin' ? 'LoanMukti Admin' : 'Verified Borrower');
+    const token = await cred.user.getIdToken();
+
+    if (firestoreDb) {
+      await setDoc(
+        doc(firestoreDb, 'users', cred.user.uid),
+        {
+          uid: cred.user.uid,
+          phone,
+          name: displayName,
+          role: params.role,
+          consent: createConsentRecord('Phone OTP Authentication'),
+          lastLoginAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    }
+
+    const session: AuthSession = {
+      uid: cred.user.uid,
+      identifier: phone,
+      name: displayName,
+      role: params.role,
+      token,
+      provider: 'firebase-phone',
+    };
+    saveSession(session);
+    return { ok: true, user: session };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Incorrect or expired Phone OTP.';
+    return { ok: false, error: message };
+  }
+}
+
+// --- SERVERLESS EMAIL / TWILIO OTP ---
 export async function sendOtpRequest(identifier: string, role: 'user' | 'admin') {
   try {
     const res = await fetch('/api/auth?action=send-otp', {
@@ -154,47 +234,59 @@ export async function verifyOtpRequest(params: {
         error?: string;
       };
       if (data.ok && data.user && data.token) {
-        const session: AuthSession = { ...data.user, token: data.token };
+        const session: AuthSession = {
+          ...data.user,
+          token: data.token,
+          provider: 'otp-api',
+        };
         saveSession(session);
+
+        if (firestoreDb) {
+          const safeId = data.user.identifier.replace(/[^a-zA-Z0-9]/g, '_');
+          await setDoc(
+            doc(firestoreDb, 'users', safeId),
+            {
+              identifier: data.user.identifier,
+              name: data.user.name,
+              role: data.user.role,
+              consent: createConsentRecord('OTP Authentication'),
+              lastLoginAt: new Date().toISOString(),
+            },
+            { merge: true }
+          ).catch(() => undefined);
+        }
       }
       return data;
     }
   } catch {
-    // Fallback for local Vite dev server
+    // ignore
   }
 
-  try {
-    const decoded = JSON.parse(atob(params.challengeToken)) as {
-      identifier: string;
-      role: 'user' | 'admin';
-      otp: string;
-      exp: number;
-    };
-    if (Date.now() > decoded.exp) {
-      return { ok: false, error: 'OTP expired. Please request a new code.' };
-    }
-    if (decoded.otp !== params.otp.trim()) {
-      return { ok: false, error: 'Incorrect 6-digit OTP.' };
-    }
-    const session: AuthSession = {
-      identifier: params.identifier.trim().toLowerCase(),
-      name:
-        params.name?.trim() ||
-        (decoded.role === 'admin' ? 'LoanMukti Admin' : params.identifier.split('@')[0] || 'Borrower'),
-      role: decoded.role,
-      token: `local_${Date.now()}`,
-    };
-    saveSession(session);
-    return { ok: true, token: session.token, user: session };
-  } catch {
-    return { ok: false, error: 'Invalid OTP session.' };
-  }
+  return { ok: false, error: 'Unable to verify OTP with server.' };
 }
 
-export async function fetchCases(contact?: string): Promise<DebtCase[]> {
+// --- CASES PERSISTENCE (CLOUD FIRESTORE + SERVERLESS API + LOCAL FALLBACK) ---
+export async function fetchCases(contact?: string, ownerUid?: string): Promise<DebtCase[]> {
+  if (isFirebaseConfigured && firestoreDb) {
+    try {
+      const colRef = collection(firestoreDb, 'cases');
+      const q = ownerUid
+        ? query(colRef, where('ownerUid', '==', ownerUid))
+        : contact
+        ? query(colRef, where('contact', '==', contact))
+        : query(colRef, orderBy('updatedAt', 'desc'));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        return snap.docs.map((d) => d.data() as DebtCase);
+      }
+    } catch {
+      // fall through to API
+    }
+  }
+
   try {
-    const query = contact ? `?contact=${encodeURIComponent(contact)}` : '';
-    const res = await fetch(`/api/cases${query}`);
+    const queryStr = contact ? `?contact=${encodeURIComponent(contact)}` : '';
+    const res = await fetch(`/api/cases${queryStr}`);
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
       const data = (await res.json()) as { ok: boolean; cases?: DebtCase[] };
       if (data.ok && data.cases) {
@@ -204,11 +296,13 @@ export async function fetchCases(contact?: string): Promise<DebtCase[]> {
   } catch {
     // Fallback to localStorage
   }
+
   const all = getLocalCases();
   return contact ? all.filter((c) => c.contact.toLowerCase() === contact.toLowerCase()) : all;
 }
 
 export async function createCaseRequest(input: {
+  ownerUid?: string;
   borrowerName: string;
   contact: string;
   city: string;
@@ -216,21 +310,9 @@ export async function createCaseRequest(input: {
   missedEmis: number;
   loanTypes: string;
 }): Promise<{ ok: boolean; caseItem?: DebtCase; error?: string }> {
-  try {
-    const res = await fetch('/api/cases', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    if (res.headers.get('content-type')?.includes('application/json')) {
-      return (await res.json()) as { ok: boolean; caseItem?: DebtCase; error?: string };
-    }
-  } catch {
-    // Fallback to localStorage
-  }
-
   const newCase: DebtCase = {
     id: `LM-${Math.floor(9050 + Math.random() * 900)}`,
+    ...(input.ownerUid ? { ownerUid: input.ownerUid } : {}),
     borrowerName: input.borrowerName,
     contact: input.contact,
     city: input.city || 'India',
@@ -245,6 +327,34 @@ export async function createCaseRequest(input: {
     counselorNote: 'New case enrolled via portal. Initial review queued.',
     updatedAt: new Date().toISOString(),
   };
+
+  if (isFirebaseConfigured && firestoreDb) {
+    try {
+      await setDoc(doc(firestoreDb, 'cases', newCase.id), {
+        ...newCase,
+        consent: createConsentRecord('Debt Relief Case Enrollment'),
+      });
+    } catch {
+      // continue to API / local persistence
+    }
+  }
+
+  try {
+    const res = await fetch('/api/cases', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    if (res.headers.get('content-type')?.includes('application/json')) {
+      const apiRes = (await res.json()) as { ok: boolean; caseItem?: DebtCase; error?: string };
+      if (apiRes.ok) {
+        return isFirebaseConfigured ? { ok: true, caseItem: newCase } : apiRes;
+      }
+    }
+  } catch {
+    // Fallback to localStorage
+  }
+
   const updated = [newCase, ...getLocalCases()];
   setLocalCases(updated);
   return { ok: true, caseItem: newCase };
@@ -257,6 +367,22 @@ export async function updateCaseRequest(input: {
   savedSoFar?: number;
   counselorNote?: string;
 }): Promise<{ ok: boolean; caseItem?: DebtCase; error?: string }> {
+  const updatedAt = new Date().toISOString();
+
+  if (isFirebaseConfigured && firestoreDb) {
+    try {
+      await updateDoc(doc(firestoreDb, 'cases', input.id), {
+        ...(input.stageIndex !== undefined ? { stageIndex: input.stageIndex } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.savedSoFar !== undefined ? { savedSoFar: input.savedSoFar } : {}),
+        ...(input.counselorNote !== undefined ? { counselorNote: input.counselorNote } : {}),
+        updatedAt,
+      });
+    } catch {
+      // fall through
+    }
+  }
+
   try {
     const res = await fetch('/api/cases', {
       method: 'PATCH',
@@ -277,7 +403,7 @@ export async function updateCaseRequest(input: {
   const updatedCase: DebtCase = {
     ...all[idx],
     ...input,
-    updatedAt: new Date().toISOString(),
+    updatedAt,
   };
   all[idx] = updatedCase;
   setLocalCases(all);

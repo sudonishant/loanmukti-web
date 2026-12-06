@@ -1,19 +1,17 @@
-/**
- * Firebase Configuration Template (100% Free Spark Plan)
- *
- * Security Engineer Note:
- * Never hardcode API keys in source code. Add these values to a `.env.local` file
- * in the project root (and add `.env.local` to `.gitignore`).
- *
- * Required .env.local variables:
- *   VITE_FIREBASE_API_KEY=your_api_key
- *   VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
- *   VITE_FIREBASE_PROJECT_ID=your_project_id
- *   VITE_FIREBASE_STORAGE_BUCKET=your_project.appspot.com
- *   VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
- *   VITE_FIREBASE_APP_ID=your_app_id
- */
+import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
+import { getAuth, type Auth } from 'firebase/auth';
+import { getFirestore, type Firestore } from 'firebase/firestore';
 
+/**
+ * Firebase Configuration (Spark / Blaze Plan)
+ * Add these values in `.env.local` or Vercel Environment Variables:
+ *   VITE_FIREBASE_API_KEY
+ *   VITE_FIREBASE_AUTH_DOMAIN
+ *   VITE_FIREBASE_PROJECT_ID
+ *   VITE_FIREBASE_STORAGE_BUCKET
+ *   VITE_FIREBASE_MESSAGING_SENDER_ID
+ *   VITE_FIREBASE_APP_ID
+ */
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
@@ -26,3 +24,15 @@ export const firebaseConfig = {
 export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey && firebaseConfig.projectId
 );
+
+let firebaseApp: FirebaseApp | null = null;
+let firebaseAuth: Auth | null = null;
+let firestoreDb: Firestore | null = null;
+
+if (isFirebaseConfigured) {
+  firebaseApp = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
+  firebaseAuth = getAuth(firebaseApp);
+  firestoreDb = getFirestore(firebaseApp);
+}
+
+export { firebaseApp, firebaseAuth, firestoreDb };
