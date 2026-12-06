@@ -109,12 +109,12 @@ export const Scroll3DStory: React.FC = () => {
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
     } catch {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setPixelRatio(1);
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -267,8 +267,10 @@ export const Scroll3DStory: React.FC = () => {
 
     const clock = new THREE.Clock();
     let animId = 0;
+    let isVisible = true;
 
     const animate = () => {
+      if (!isVisible || disposed) return;
       animId = requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.getElapsedTime();
@@ -276,7 +278,7 @@ export const Scroll3DStory: React.FC = () => {
       currentProgressRef.current = THREE.MathUtils.lerp(
         currentProgressRef.current,
         targetProgressRef.current,
-        0.075
+        0.16
       );
       const p = currentProgressRef.current;
 
@@ -358,10 +360,24 @@ export const Scroll3DStory: React.FC = () => {
     });
     ro.observe(mount);
 
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const wasVisible = isVisible;
+        isVisible = entry.isIntersecting;
+        if (isVisible && !wasVisible && !disposed) {
+          clock.getDelta();
+          animId = requestAnimationFrame(animate);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(mount);
+
     return () => {
       disposed = true;
       cancelAnimationFrame(animId);
       ro.disconnect();
+      io.disconnect();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
         mount.removeChild(renderer.domElement);
@@ -422,32 +438,6 @@ export const Scroll3DStory: React.FC = () => {
           <p className="text-sm sm:text-base text-[#675440] mt-2 max-w-xl mx-auto bg-white/80 backdrop-blur-sm px-3 py-1 rounded-full">
             {active.desc}
           </p>
-        </div>
-
-        {/* Minimal Parallax Progress Bar (No Slider Arrows!) */}
-        <div className="absolute bottom-5 inset-x-0 z-10 px-4">
-          <div className="max-w-xl mx-auto bg-white/90 backdrop-blur-md border border-[#D5B98C] rounded-full px-5 py-2.5 shadow-lg flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 flex-1">
-              <span className="text-[11px] font-mono-num font-bold text-[#5B170E] shrink-0">
-                {progressPct}%
-              </span>
-              <div className="h-1.5 flex-1 bg-[#E7DCC9] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#5B170E] transition-all duration-150"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-              <span className="text-[11px] text-[#675440] hidden sm:inline shrink-0">
-                Scroll <ChevronDown className="w-3 h-3 inline" />
-              </span>
-            </div>
-            <Link
-              to="/tools"
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#5B170E] hover:bg-[#3D100A] text-[#E8E7B0] font-bold text-xs transition shrink-0"
-            >
-              Free Review <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
         </div>
       </div>
     </section>
