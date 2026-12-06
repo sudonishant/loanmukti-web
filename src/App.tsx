@@ -9,7 +9,6 @@ const ToolsWorkspace = lazy(() => import('./components/ToolsWorkspace').then((m)
 const RightsForumPage = lazy(() => import('./pages/RightsForumPage').then((m) => ({ default: m.RightsForumPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const PortalPage = lazy(() => import('./pages/PortalPage').then((m) => ({ default: m.PortalPage })));
-const AdminPortalPage = lazy(() => import('./pages/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage })));
 const AiDebtAdvisor = lazy(() => import('./components/AiDebtAdvisor').then((m) => ({ default: m.AiDebtAdvisor })));
 
 export default function App() {
@@ -27,7 +26,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <Layout userEmail={session?.identifier || null} userRole={session?.role || null}>
+      <Layout session={session}>
         <Suspense
           fallback={
             <div className="min-h-[60vh] flex items-center justify-center text-[#141414] text-sm font-mono-num">
@@ -42,19 +41,11 @@ export default function App() {
             <Route path="/rights" element={<RightsForumPage />} />
             <Route
               path="/login"
-              element={<LoginPage defaultRole="user" onLoginSuccess={handleLoginSuccess} />}
-            />
-            <Route
-              path="/admin-login"
-              element={<LoginPage defaultRole="admin" onLoginSuccess={handleLoginSuccess} />}
+              element={<LoginPage onLoginSuccess={handleLoginSuccess} />}
             />
             <Route
               path="/portal"
               element={<PortalPage session={session} onLogout={handleLogout} />}
-            />
-            <Route
-              path="/admin"
-              element={<AdminPortalPage session={session} onLogout={handleLogout} />}
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

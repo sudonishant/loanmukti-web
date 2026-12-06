@@ -1,48 +1,40 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  ShieldCheck,
   ArrowUp,
   ArrowUpRight,
-  Check,
   MessageCircle,
   Home,
   Wrench,
   Scale,
   LayoutDashboard,
   Heart,
+  LogIn,
+  UserCheck,
 } from 'lucide-react';
+import type { AuthSession } from '../lib/session';
 
 interface LayoutProps {
   children: React.ReactNode;
-  userEmail: string | null;
-  userRole?: 'user' | 'admin' | null;
+  session: AuthSession | null;
 }
 
-export const Layout: React.FC<LayoutProps> = ({ children, userEmail, userRole }) => {
+export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
   const { pathname } = useLocation();
-  const [copied, setCopied] = useState(false);
 
   const navLinks = [
     { to: '/', label: 'Home' },
     { to: '/services', label: 'Plans' },
     { to: '/tools', label: 'Tools' },
     { to: '/rights', label: 'Rights' },
-    { to: userRole === 'admin' ? '/admin' : '/portal', label: userRole === 'admin' ? 'Admin' : userEmail ? 'Portal' : 'OTP Login' },
   ];
 
   const mobileDockLinks = [
     { to: '/', label: 'Home', icon: Home },
     { to: '/tools', label: 'Tools', icon: Wrench },
     { to: '/rights', label: 'Rights', icon: Scale },
-    { to: '/portal', label: 'Portal', icon: LayoutDashboard },
+    { to: session ? '/portal' : '/login', label: session ? 'Portal' : 'Login', icon: LayoutDashboard },
   ];
-
-  const handleCopyEmail = () => {
-    navigator.clipboard?.writeText('help@loanmukti.in');
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -74,8 +66,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, userEmail, userRole })
             className="pointer-events-auto hidden md:flex items-center gap-1 ink-pill h-12 px-1.5 rounded-full"
           >
             {navLinks.map((link) => {
-              const active =
-                pathname === link.to || (link.to === '/portal' && pathname === '/login');
+              const active = pathname === link.to;
               return (
                 <Link
                   key={link.to}
@@ -92,31 +83,25 @@ export const Layout: React.FC<LayoutProps> = ({ children, userEmail, userRole })
             })}
           </nav>
 
-          {/* Right Tilted Email / Copy Pill */}
-          <div className="pointer-events-auto ink-pill rotate-3 hover:rotate-0 h-12 pl-4 pr-1.5 rounded-full inline-flex items-center gap-2.5 shrink-0">
-            <span className="hidden sm:inline text-xs font-medium text-[#141414]">
-              help@loanmukti.in
-            </span>
-            <button
-              type="button"
-              onClick={handleCopyEmail}
-              className={`h-9 px-4 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                copied
-                  ? 'bg-[#1aa451] text-white shadow-[0_3px_0_#11823c]'
-                  : 'btn-3d-blue'
-              }`}
-            >
-              {copied ? (
-                <>
-                  <Check className="w-3.5 h-3.5" /> Copied
-                </>
-              ) : (
-                <>
-                  <span className="sm:hidden">Copy email</span>
-                  <span className="hidden sm:inline">Copy</span>
-                </>
-              )}
-            </button>
+          {/* Right Tilted Login / Portal Button (Replaced Email Copy Pill) */}
+          <div className="pointer-events-auto ink-pill rotate-3 hover:rotate-0 h-12 p-1.5 rounded-full inline-flex items-center shrink-0">
+            {session ? (
+              <Link
+                to="/portal"
+                className="btn-3d-blue h-9 px-4 text-xs"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span className="max-w-[130px] truncate">{session.name}</span>
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                className="btn-3d-blue h-9 px-5 text-xs"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Login</span>
+              </Link>
+            )}
           </div>
         </div>
       </header>
@@ -143,7 +128,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, userEmail, userRole })
 
             <div className="lg:col-span-7 space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-                {/* Highlighted Lime Card with Pink Tag */}
                 <div className="relative bg-[#AADF37] text-[#141414] border-2 border-[#141414] shadow-[0_4px_0_#141414] rounded-2xl p-3.5 -rotate-2">
                   <span className="absolute -top-3 right-2 bg-[#EF2583] text-white text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#141414] rotate-3">
                     home base
@@ -194,7 +178,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, userEmail, userRole })
                 { label: 'Free Tools', to: '/tools', rot: 'rotate-1' },
                 { label: 'RBI Rights Forum', to: '/rights', rot: '-rotate-1' },
                 { label: 'User Portal', to: '/portal', rot: 'rotate-2' },
-                { label: 'Admin Portal', to: '/admin', rot: '-rotate-1' },
               ].map((item) => (
                 <Link
                   key={item.to}

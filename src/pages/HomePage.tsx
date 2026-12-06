@@ -296,21 +296,11 @@ export const HomePage: React.FC = () => {
                       : '✓ You qualify for Preventive Restructuring & EMI relief.'}
                   </p>
                   <Link to="/tools" className="btn-3d-blue px-4 py-2 text-xs shrink-0">
-                    Enroll / Free Check <ArrowRight className="w-3.5 h-3.5" />
+                    Start Free Legal Check <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
               )}
             </div>
-          </div>
-
-          {/* Centered Dual 3D Pill CTAs */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
-            <Link to="/tools" className="btn-3d-blue h-12 px-7 text-sm w-full sm:w-auto">
-              Start Free Legal Check <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link to="/services" className="btn-3d-light h-12 px-7 text-sm w-full sm:w-auto">
-              View Plans &amp; Pricing
-            </Link>
           </div>
         </div>
       </section>

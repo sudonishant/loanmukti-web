@@ -8,13 +8,16 @@ import {
   Lock,
   PlusCircle,
   ArrowRight,
+  User,
+  MapPin,
+  Wallet,
 } from 'lucide-react';
 import {
   fetchCases,
   createCaseRequest,
-  type AuthSession,
   type DebtCase,
 } from '../lib/apiClient';
+import type { AuthSession } from '../lib/session';
 
 interface PortalPageProps {
   session: AuthSession | null;
@@ -38,6 +41,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   const [debtAmount, setDebtAmount] = useState(650000);
   const [missedEmis, setMissedEmis] = useState(2);
   const [loanTypes, setLoanTypes] = useState('Credit Cards & Personal Loan');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -45,23 +49,10 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
     fetchCases(session.identifier, session.uid).then((list) => {
       if (list.length > 0) {
         setUserCase(list[0]);
+        setShowEnroll(false);
       } else {
-        setUserCase({
-          id: 'LM-2026-842',
-          borrowerName: session.name,
-          contact: session.identifier,
-          city: 'India',
-          debtAmount: 850000,
-          missedEmis: 2,
-          loanTypes: 'Personal Loan & Credit Cards',
-          stageIndex: 2,
-          status: 'SHIELD_ACTIVE',
-          priority: 'HOT',
-          otsTarget: 408000,
-          savedSoFar: 245000,
-          counselorNote: 'Harassment shield active. Negotiator reviewing your bank statements.',
-          updatedAt: new Date().toISOString(),
-        });
+        setUserCase(null);
+        setShowEnroll(true);
       }
       setLoading(false);
     });
@@ -70,6 +61,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   const handleEnrollCase = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session) return;
+    setSaving(true);
     const res = await createCaseRequest({
       ownerUid: session.uid,
       borrowerName: session.name,
@@ -79,6 +71,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
       missedEmis,
       loanTypes,
     });
+    setSaving(false);
     if (res.ok && res.caseItem) {
       setUserCase(res.caseItem);
       setShowEnroll(false);
@@ -96,7 +89,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
             OTP-Protected User Portal
           </h1>
           <p className="text-sm text-[#6b6b66] mb-6">
-            Sign in with your 6-digit Mobile or Email OTP to view your live case timeline, OTS savings vault, and document locker.
+            Sign in with your 6-digit Mobile or Email OTP to view your profile, live case timeline, OTS savings vault, and document locker.
           </p>
           <Link to="/login" className="btn-3d-blue px-7 py-3 text-sm w-full">
             Login with OTP <ArrowRight className="w-4 h-4" />
@@ -106,15 +99,16 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
     );
   }
 
-  const activeStage = userCase?.stageIndex ?? 2;
-  const pct = userCase && userCase.otsTarget > 0
-    ? Math.min(100, Math.round((userCase.savedSoFar / userCase.otsTarget) * 100))
-    : 60;
+  const activeStage = userCase?.stageIndex ?? 0;
+  const pct =
+    userCase && userCase.otsTarget > 0
+      ? Math.min(100, Math.round((userCase.savedSoFar / userCase.otsTarget) * 100))
+      : 0;
 
   return (
     <div className="bg-white py-10 sm:py-14 px-4 sm:px-6 lg:px-8 min-h-[80vh]">
       <div className="max-w-6xl mx-auto space-y-8">
-        {/* Top Bar */}
+        {/* Logged-in User Profile Header */}
         <div className="tile-box p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4 border-2 border-[#141414]">
           <div className="flex items-center gap-3.5">
             <img
@@ -124,12 +118,15 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
             />
             <div>
               <span className="inline-block text-[10px] font-mono-num font-bold px-2.5 py-0.5 rounded-full bg-[#AADF37] border border-[#141414]">
-                OTP VERIFIED · {session.role.toUpperCase()}
+                VERIFIED VIA {session.provider === 'firebase-phone' ? 'FIREBASE PHONE OTP' : 'OTP AUTH'}
               </span>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#141414] mt-1">
-                Welcome, {session.name}
+                {session.name}
               </h1>
-              <p className="text-xs font-mono-num text-[#6b6b66]">{session.identifier}</p>
+              <p className="text-xs font-mono-num text-[#6b6b66]">
+                {session.identifier}
+                {session.uid ? ` · UID: ${session.uid.slice(0, 10)}...` : ''}
+              </p>
             </div>
           </div>
 
@@ -140,13 +137,8 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               className="btn-3d-blue px-4 py-2 text-xs cursor-pointer"
             >
               <PlusCircle className="w-3.5 h-3.5" />
-              {showEnroll ? 'Close Form' : 'Submit New Case'}
+              {showEnroll ? 'Hide Case Form' : userCase ? 'Add Another Case' : 'Add My Debt Details'}
             </button>
-            {session.role === 'admin' && (
-              <Link to="/admin" className="btn-3d-dark px-4 py-2 text-xs">
-                Open Admin Portal
-              </Link>
-            )}
             <button
               type="button"
               onClick={onLogout}
@@ -157,51 +149,125 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
           </div>
         </div>
 
-        {/* Enroll New Case Form */}
+        {/* Logged-in User Account & Case Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="ink-card p-4 sm:p-5">
+            <p className="text-[11px] font-mono-num text-[#6b6b66] uppercase font-bold flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-[#1f3dff]" /> Account Holder
+            </p>
+            <p className="text-base sm:text-lg font-extrabold text-[#141414] mt-1 truncate">
+              {session.name}
+            </p>
+            <p className="text-[11px] font-mono-num text-[#6b6b66] truncate">{session.identifier}</p>
+          </div>
+
+          <div className="ink-card p-4 sm:p-5">
+            <p className="text-[11px] font-mono-num text-[#6b6b66] uppercase font-bold flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#1f3dff]" /> Location &amp; Status
+            </p>
+            <p className="text-base sm:text-lg font-extrabold text-[#141414] mt-1">
+              {userCase?.city || 'India'}
+            </p>
+            <p className="text-[11px] font-mono-num text-[#1aa451] font-bold">
+              {userCase?.status || 'PENDING ENROLLMENT'}
+            </p>
+          </div>
+
+          <div className="ink-card p-4 sm:p-5 bg-[#eef1ff]">
+            <p className="text-[11px] font-mono-num text-[#1f3dff] uppercase font-bold flex items-center gap-1.5">
+              <Wallet className="w-3.5 h-3.5" /> Enrolled Debt
+            </p>
+            <p className="text-lg sm:text-2xl font-extrabold font-mono-num text-[#1f3dff] mt-1">
+              {userCase ? `₹${userCase.debtAmount.toLocaleString('en-IN')}` : '—'}
+            </p>
+            <p className="text-[11px] font-mono-num text-[#6b6b66]">
+              {userCase ? `${userCase.missedEmis} missed EMI(s)` : 'Add debt details below'}
+            </p>
+          </div>
+
+          <div className="ink-card p-4 sm:p-5 bg-[#AADF37]">
+            <p className="text-[11px] font-mono-num text-[#141414] uppercase font-bold flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5" /> Est. OTS Target
+            </p>
+            <p className="text-lg sm:text-2xl font-extrabold font-mono-num text-[#141414] mt-1">
+              {userCase ? `₹${userCase.otsTarget.toLocaleString('en-IN')}` : '—'}
+            </p>
+            <p className="text-[11px] font-mono-num text-[#141414]/80">
+              {userCase ? `Priority: ${userCase.priority}` : 'Save to Firebase'}
+            </p>
+          </div>
+        </div>
+
+        {/* Enroll / Save User Debt Details Form */}
         {showEnroll && (
-          <form onSubmit={handleEnrollCase} className="ink-card p-6 sm:p-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+          <form onSubmit={handleEnrollCase} className="ink-card p-6 sm:p-8 space-y-4">
             <div>
-              <label className="block text-xs font-bold mb-1">City</label>
-              <input
-                type="text"
-                required
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g., Pune"
-                className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
-              />
+              <h2 className="font-display text-xl font-extrabold text-[#141414]">
+                Save Your Debt Case to Firebase
+              </h2>
+              <p className="text-xs text-[#6b6b66] mt-0.5">
+                Linked to {session.name} ({session.identifier}). Your data is saved safely in Cloud Firestore.
+              </p>
             </div>
-            <div>
-              <label className="block text-xs font-bold mb-1">Total Unsecured Debt (₹)</label>
-              <input
-                type="number"
-                min={50000}
-                step={10000}
-                value={debtAmount}
-                onChange={(e) => setDebtAmount(Number(e.target.value))}
-                className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
-              />
+            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+              <div>
+                <label className="block text-xs font-bold mb-1">City</label>
+                <input
+                  type="text"
+                  required
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="e.g., Pune"
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Total Unsecured Debt (₹)</label>
+                <input
+                  type="number"
+                  min={50000}
+                  step={10000}
+                  value={debtAmount}
+                  onChange={(e) => setDebtAmount(Number(e.target.value))}
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Missed EMIs</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={36}
+                  value={missedEmis}
+                  onChange={(e) => setMissedEmis(Number(e.target.value))}
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Loan Types</label>
+                <input
+                  type="text"
+                  value={loanTypes}
+                  onChange={(e) => setLoanTypes(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-3d-blue h-10 text-xs cursor-pointer disabled:opacity-50"
+              >
+                {saving ? 'Saving...' : 'Save to Firebase'}
+              </button>
             </div>
-            <div>
-              <label className="block text-xs font-bold mb-1">Loan Types</label>
-              <input
-                type="text"
-                value={loanTypes}
-                onChange={(e) => setLoanTypes(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
-              />
-            </div>
-            <button type="submit" className="btn-3d-blue h-10 text-xs cursor-pointer">
-              Save Case to Backend
-            </button>
           </form>
         )}
 
         {loading ? (
           <div className="ink-card p-10 text-center text-sm font-mono-num text-[#6b6b66]">
-            Loading your encrypted case record...
+            Loading your encrypted case record from Firebase...
           </div>
-        ) : (
+        ) : userCase ? (
           <div className="grid lg:grid-cols-12 gap-6">
             {/* Live Case Timeline */}
             <div className="lg:col-span-7 ink-card p-6 sm:p-8 space-y-6">
@@ -211,11 +277,11 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                     Live Case Timeline
                   </h2>
                   <p className="text-xs text-[#6b6b66] mt-0.5">
-                    {userCase?.loanTypes} · {userCase?.city}
+                    {userCase.loanTypes} · {userCase.city}
                   </p>
                 </div>
                 <span className="font-mono-num text-xs font-bold px-3 py-1 rounded-full bg-[#AADF37] border border-[#141414]">
-                  #{userCase?.id}
+                  #{userCase.id}
                 </span>
               </div>
 
@@ -255,10 +321,10 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 })}
               </div>
 
-              {userCase?.counselorNote && (
+              {userCase.counselorNote && (
                 <div className="rounded-2xl bg-[#f2f2f0] p-4 text-xs text-[#141414]">
                   <span className="font-mono-num font-bold uppercase text-[#1f3dff] block mb-1">
-                    Latest Counselor Update
+                    Case Status Note
                   </span>
                   {userCase.counselorNote}
                 </div>
@@ -275,7 +341,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   <ShieldCheck className="w-5 h-5 text-[#1f3dff]" />
                 </div>
                 <p className="text-xs font-mono-num text-[#6b6b66]">
-                  Target Settlement Fund: ₹{(userCase?.otsTarget ?? 408000).toLocaleString('en-IN')}
+                  Target Settlement Fund: ₹{userCase.otsTarget.toLocaleString('en-IN')}
                 </p>
                 <div className="w-full h-3 rounded-full bg-[#e8e8e4] overflow-hidden">
                   <div
@@ -284,35 +350,36 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   />
                 </div>
                 <p className="text-xs font-mono-num font-bold text-[#1f3dff]">
-                  ₹{(userCase?.savedSoFar ?? 245000).toLocaleString('en-IN')} Saved ({pct}%)
+                  ₹{userCase.savedSoFar.toLocaleString('en-IN')} Saved ({pct}%)
                 </p>
               </div>
 
               <div className="ink-card p-6 space-y-3">
                 <h3 className="font-display text-lg font-extrabold text-[#141414]">
-                  Encrypted Document Locker
+                  Your Document Locker
                 </h3>
                 {[
-                  'CIBIL_Summary_Masked.pdf',
-                  'RBI_Nodal_Complaint_HDFC.pdf',
+                  `${session.name.replace(/\s+/g, '_')}_Case_${userCase.id}.pdf`,
+                  'RBI_Nodal_Complaint_Template.pdf',
                   'Written_Client_Agreement.pdf',
                 ].map((doc, i) => (
                   <div
                     key={i}
                     className="flex items-center justify-between bg-[#f5f5f3] border border-[#e8e8e4] rounded-2xl px-4 py-2.5 text-xs"
                   >
-                    <span className="flex items-center gap-2 font-medium text-[#141414]">
-                      <FileText className="w-4 h-4 text-[#1f3dff]" /> {doc}
+                    <span className="flex items-center gap-2 font-medium text-[#141414] truncate">
+                      <FileText className="w-4 h-4 text-[#1f3dff] shrink-0" />
+                      <span className="truncate">{doc}</span>
                     </span>
-                    <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#AADF37] border border-[#141414]">
-                      VERIFIED
+                    <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#AADF37] border border-[#141414] shrink-0">
+                      READY
                     </span>
                   </div>
                 ))}
               </div>
             </div>
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

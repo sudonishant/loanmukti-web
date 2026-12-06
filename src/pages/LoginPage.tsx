@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   User,
   KeyRound,
-  Lock,
   RefreshCw,
 } from 'lucide-react';
 import { isValidEmail, isValidIndianPhone, sanitizeText } from '../lib/security';
@@ -24,12 +23,10 @@ import {
 
 interface LoginPageProps {
   onLoginSuccess: (session: AuthSession) => void;
-  defaultRole?: 'user' | 'admin';
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRole = 'user' }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
-  const [role, setRole] = useState<'user' | 'admin'>(defaultRole);
   const [authChannel, setAuthChannel] = useState<'phone' | 'email'>('phone');
   const [step, setStep] = useState<'identifier' | 'otp'>('identifier');
   const [fullName, setFullName] = useState('');
@@ -41,10 +38,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [cooldown, setCooldown] = useState(0);
-
-  useEffect(() => {
-    setRole(defaultRole);
-  }, [defaultRole]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -78,7 +71,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
         return;
       }
 
-      const apiRes = await sendOtpRequest(clean, role);
+      const apiRes = await sendOtpRequest(clean, 'user');
       setLoading(false);
       if (!apiRes.ok || !apiRes.challengeToken) {
         setError(apiRes.error || 'Phone OTP could not be sent.');
@@ -97,7 +90,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
     }
 
     setLoading(true);
-    const res = await sendOtpRequest(clean, role);
+    const res = await sendOtpRequest(clean, 'user');
     setLoading(false);
 
     if (!res.ok || !res.challengeToken) {
@@ -127,7 +120,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
         confirmationResult: firebaseConfirm,
         otp: otp.trim(),
         name: sanitizeText(fullName, 60),
-        role,
+        role: 'user',
       });
       setLoading(false);
       if (!fbVerify.ok || !fbVerify.user) {
@@ -135,7 +128,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
         return;
       }
       onLoginSuccess(fbVerify.user);
-      navigate(fbVerify.user.role === 'admin' ? '/admin' : '/portal');
+      navigate('/portal');
       return;
     }
 
@@ -143,7 +136,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
       identifier: identifier.trim(),
       otp: otp.trim(),
       name: sanitizeText(fullName, 60),
-      role,
+      role: 'user',
       challengeToken,
     });
     setLoading(false);
@@ -158,7 +151,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
       token: res.token,
     };
     onLoginSuccess(session);
-    navigate(session.role === 'admin' ? '/admin' : '/portal');
+    navigate('/portal');
   };
 
   return (
@@ -178,7 +171,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
                 LoanMukti
               </span>
               <span className="text-[11px] font-mono-num text-[#1f3dff] font-bold">
-                FIREBASE PHONE + EMAIL OTP
+                OTP-VERIFIED USER PORTAL
               </span>
             </div>
           </div>
@@ -189,68 +182,33 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
           </h1>
 
           <p className="text-sm text-[#6b6b66] leading-relaxed">
-            Verify with your Indian mobile number (+91) or email OTP to track your 6-stage settlement timeline, store documents in Cloud Firestore, or access the Admin CRM.
+            Verify with your Indian mobile number (+91) or email OTP to access your personal LoanMukti portal, track your 6-stage settlement timeline, and manage your case details.
           </p>
 
           <div className="space-y-2.5 text-xs font-medium text-[#141414]">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
-              <span>Firebase Phone Auth (SMS OTP) + Gmail SMTP Email OTP</span>
+              <span>Firebase Phone Auth (SMS OTP) &amp; Email OTP</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
-              <span>Cloud Firestore Sync for User &amp; Admin Portals</span>
+              <span>Cloud Firestore Case &amp; Profile Sync</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
-              <span>Author &amp; Managed by Paras Kumar · DPDP 2023</span>
+              <span>DPDP Act 2023 Protected</span>
             </div>
           </div>
         </div>
 
-        {/* Right OTP Auth Card */}
+        {/* Right User OTP Auth Card */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           className="lg:col-span-7 ink-card p-6 sm:p-10"
         >
-          {/* Role Tabs: User vs Admin */}
-          <div className="grid grid-cols-2 gap-2 p-1.5 bg-[#f2f2f0] rounded-full border-2 border-[#141414] mb-5">
-            <button
-              type="button"
-              onClick={() => {
-                setRole('user');
-                setStep('identifier');
-                setError('');
-              }}
-              className={`py-2.5 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                role === 'user'
-                  ? 'bg-[#141414] text-white'
-                  : 'text-[#6b6b66] hover:text-[#141414]'
-              }`}
-            >
-              <User className="w-3.5 h-3.5" /> User OTP Login
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setRole('admin');
-                setStep('identifier');
-                setError('');
-              }}
-              className={`py-2.5 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                role === 'admin'
-                  ? 'bg-[#1f3dff] text-white'
-                  : 'text-[#6b6b66] hover:text-[#141414]'
-              }`}
-            >
-              <Lock className="w-3.5 h-3.5" /> Admin OTP Login
-            </button>
-          </div>
-
-          {/* Channel Switcher: Phone OTP vs Email OTP */}
           {step === 'identifier' && (
-            <div className="flex gap-2 mb-6">
+            <div className="grid grid-cols-2 gap-2 p-1.5 bg-[#f2f2f0] rounded-full border-2 border-[#141414] mb-6">
               <button
                 type="button"
                 onClick={() => {
@@ -258,10 +216,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
                   setIdentifier('');
                   setError('');
                 }}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold border-2 transition cursor-pointer ${
+                className={`py-2.5 rounded-full text-xs font-bold transition cursor-pointer ${
                   authChannel === 'phone'
-                    ? 'bg-[#AADF37] text-[#141414] border-[#141414]'
-                    : 'bg-white text-[#6b6b66] border-[#e8e8e4]'
+                    ? 'bg-[#141414] text-white'
+                    : 'text-[#6b6b66] hover:text-[#141414]'
                 }`}
               >
                 📱 Mobile Phone OTP
@@ -273,10 +231,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
                   setIdentifier('');
                   setError('');
                 }}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold border-2 transition cursor-pointer ${
+                className={`py-2.5 rounded-full text-xs font-bold transition cursor-pointer ${
                   authChannel === 'email'
-                    ? 'bg-[#AADF37] text-[#141414] border-[#141414]'
-                    : 'bg-white text-[#6b6b66] border-[#e8e8e4]'
+                    ? 'bg-[#1f3dff] text-white'
+                    : 'text-[#6b6b66] hover:text-[#141414]'
                 }`}
               >
                 ✉️ Email OTP
@@ -287,9 +245,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
           <div className="mb-6">
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#141414]">
               {step === 'identifier'
-                ? role === 'admin'
-                  ? 'Admin Verification'
-                  : authChannel === 'phone'
+                ? authChannel === 'phone'
                   ? 'Login with Phone OTP'
                   : 'Login with Email OTP'
                 : 'Enter 6-Digit OTP'}
@@ -305,23 +261,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
 
           {step === 'identifier' ? (
             <form onSubmit={handleSendOtp} className="space-y-4">
-              {role === 'user' && (
-                <div>
-                  <label className="block text-xs font-bold text-[#141414] mb-1.5">
-                    Your Name (Optional for existing users)
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-[#6b6b66] absolute left-3.5 top-3" />
-                    <input
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g., Rahul Sharma"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] bg-[#fafaf9] text-sm outline-none"
-                    />
-                  </div>
+              <div>
+                <label className="block text-xs font-bold text-[#141414] mb-1.5">
+                  Your Full Name
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-[#6b6b66] absolute left-3.5 top-3" />
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g., Rahul Sharma"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] bg-[#fafaf9] text-sm outline-none"
+                  />
                 </div>
-              )}
+              </div>
 
               <div>
                 <label className="block text-xs font-bold text-[#141414] mb-1.5">
@@ -400,11 +355,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
                 disabled={loading}
                 className="btn-3d-blue w-full h-12 text-sm cursor-pointer disabled:opacity-50"
               >
-                {loading
-                  ? 'Verifying...'
-                  : role === 'admin'
-                  ? 'Verify & Open Admin Portal'
-                  : 'Verify & Enter Portal'}
+                {loading ? 'Verifying...' : 'Verify & Open My Portal'}
                 <ShieldCheck className="w-4 h-4" />
               </button>
 
