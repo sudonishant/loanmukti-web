@@ -170,21 +170,21 @@ export const HomePage: React.FC = () => {
 
   const testimonials = [
     {
-      name: 'Sathish K.',
+      name: 'Vikram R.',
       city: 'Bengaluru · Sales Manager',
       debt: '₹18.5L Unsecured Debt',
       quote:
         'Recovery calls were destroying my peace at work. LoanMukti stopped the harassment within days and guided my OTS closure cleanly.',
     },
     {
-      name: 'Neha T.',
+      name: 'Ananya S.',
       city: 'Pune · Boutique Owner',
       debt: '₹24L Business & Card Dues',
       quote:
         'No false promises, everything in writing. Their RBI complaint tool and negotiator helped me avoid bankruptcy and rebuild.',
     },
     {
-      name: 'Rajeev M.',
+      name: 'Deepak V.',
       city: 'Patna · Freelancer',
       debt: '₹9.2L Personal & App Loans',
       quote:
