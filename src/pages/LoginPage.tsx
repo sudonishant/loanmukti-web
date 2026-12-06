@@ -9,7 +9,6 @@ import {
   User,
   KeyRound,
   Lock,
-  Sparkles,
   RefreshCw,
 } from 'lucide-react';
 import { isValidEmail, isValidIndianPhone, sanitizeText } from '../lib/security';
@@ -28,7 +27,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
   const [identifier, setIdentifier] = useState('');
   const [otp, setOtp] = useState('');
   const [challengeToken, setChallengeToken] = useState('');
-  const [previewOtp, setPreviewOtp] = useState<string | null>(null);
   const [deliveryMode, setDeliveryMode] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -64,7 +62,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
     }
 
     setChallengeToken(res.challengeToken);
-    setPreviewOtp(res.previewOtp || null);
     setDeliveryMode(res.deliveryMode || '');
     setStep('otp');
     setCooldown(30);
@@ -162,7 +159,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
                 setRole('user');
                 setStep('identifier');
                 setError('');
-                setPreviewOtp(null);
               }}
               className={`py-2.5 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 role === 'user'
@@ -178,7 +174,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
                 setRole('admin');
                 setStep('identifier');
                 setError('');
-                setPreviewOtp(null);
               }}
               className={`py-2.5 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 role === 'admin'
@@ -262,7 +257,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
-              {deliveryMode === 'email' && !previewOtp && (
+              {deliveryMode === 'email' && (
                 <div className="rounded-2xl bg-[#e9f8d0] border-2 border-[#141414] p-3.5 text-xs text-[#141414]">
                   <p className="font-bold flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-[#1aa451]" /> 6-Digit OTP Sent via Email!
@@ -270,26 +265,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, defaultRol
                   <p className="text-[#6b6b66] mt-0.5">
                     Check your inbox (and spam folder) for <strong>{identifier}</strong>.
                   </p>
-                </div>
-              )}
-
-              {previewOtp && (
-                <div className="rounded-2xl bg-[#eef1ff] border-2 border-[#1f3dff] p-3.5 flex items-center justify-between gap-3">
-                  <div className="text-xs">
-                    <p className="font-bold text-[#1f3dff] flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" /> Instant OTP Preview
-                    </p>
-                    <p className="text-[#6b6b66] mt-0.5">
-                      Use this code (add Resend/Twilio keys in Vercel for live SMS/Email):
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setOtp(previewOtp)}
-                    className="font-mono-num text-base font-extrabold px-3.5 py-1.5 rounded-xl bg-white border-2 border-[#141414] text-[#141414] hover:bg-[#AADF37] transition cursor-pointer shrink-0"
-                  >
-                    {previewOtp}
-                  </button>
                 </div>
               )}
 

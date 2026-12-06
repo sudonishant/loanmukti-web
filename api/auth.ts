@@ -142,12 +142,20 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
 
+    if (!deliveredExternally) {
+      return sendJson(res, 503, {
+        ok: false,
+        error: rawIdentifier.includes('@')
+          ? 'Email OTP service is not configured yet (SMTP_USER / SMTP_PASS missing on Vercel).'
+          : 'SMS OTP gateway is not configured yet. Please login with your Email address to receive OTP.',
+      });
+    }
+
     return sendJson(res, 200, {
       ok: true,
       challengeToken,
       expiresInSec: 300,
-      deliveryMode: deliveredExternally ? 'email' : 'instant-preview',
-      ...(deliveredExternally ? {} : { previewOtp: otp }),
+      deliveryMode: 'email',
     });
   }
 

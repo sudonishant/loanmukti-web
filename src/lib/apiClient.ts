@@ -115,28 +115,21 @@ export async function sendOtpRequest(identifier: string, role: 'user' | 'admin')
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, role }),
     });
-    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+    if (res.headers.get('content-type')?.includes('application/json')) {
       return (await res.json()) as {
         ok: boolean;
         challengeToken?: string;
-        previewOtp?: string;
         deliveryMode?: string;
         error?: string;
       };
     }
   } catch {
-    // Fallback for local Vite dev server without serverless API
+    // Fallback only when running local Vite dev without serverless API
   }
 
-  const localOtp = String(Math.floor(100000 + Math.random() * 900000));
-  const challengeToken = btoa(
-    JSON.stringify({ identifier: identifier.trim().toLowerCase(), role, otp: localOtp, exp: Date.now() + 300000 })
-  );
   return {
-    ok: true,
-    challengeToken,
-    previewOtp: localOtp,
-    deliveryMode: 'local-dev-preview',
+    ok: false,
+    error: 'OTP API unavailable on local Vite dev. Test on https://loanmukti.neeshant.in or run `vercel dev`.',
   };
 }
 
