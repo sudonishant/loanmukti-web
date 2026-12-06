@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
-  Scale,
   CheckCircle2,
   CreditCard,
   PhoneOff,
@@ -15,8 +14,6 @@ import {
   ShieldCheck,
   HeartHandshake,
   Gavel,
-  Terminal,
-  Sparkles,
 } from 'lucide-react';
 import { Hero3DVisual } from '../components/Hero3DVisual';
 
@@ -49,7 +46,7 @@ const LazyScroll3DStory: React.FC = () => {
       {shouldLoad ? (
         <Suspense
           fallback={
-            <div className="min-h-[60vh] bg-white flex items-center justify-center text-sm font-mono-num text-zinc-700">
+            <div className="min-h-[60vh] bg-white flex items-center justify-center text-sm font-mono-num text-[#6b6b66]">
               Loading High-Quality 3D Scene...
             </div>
           }
@@ -57,8 +54,8 @@ const LazyScroll3DStory: React.FC = () => {
           <Scroll3DStory />
         </Suspense>
       ) : (
-        <div className="min-h-[60vh] bg-white flex items-center justify-center text-sm font-mono-num text-zinc-500">
-          Scroll down to load interactive 3D Story
+        <div className="min-h-[60vh] bg-white flex items-center justify-center text-sm font-mono-num text-[#8c8c87]">
+          Scroll down to explore the 3D Debt Shield Story
         </div>
       )}
     </div>
@@ -69,8 +66,17 @@ export const HomePage: React.FC = () => {
   const [flippedCard, setFlippedCard] = useState<number | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [debtAmount, setDebtAmount] = useState<number>(800000);
-  const [debtType, setDebtType] = useState<string>('Credit Cards & Personal Loans');
+  const [debtType, setDebtType] = useState<string>('Credit Cards & Personal');
   const [missedEmi, setMissedEmi] = useState<'yes' | 'no' | null>(null);
+
+  const floatingGlyphs = [
+    { label: 'RBI 2026', pos: 'top-14 left-[8%]' },
+    { label: 'OTS -52%', pos: 'top-24 right-[10%]' },
+    { label: '8AM–7PM', pos: 'top-[42%] left-[5%]' },
+    { label: '{ shield }', pos: 'top-[38%] right-[6%]' },
+    { label: 'NOC', pos: 'bottom-28 left-[12%]' },
+    { label: 'DPDP 23', pos: 'bottom-24 right-[12%]' },
+  ];
 
   const services = [
     {
@@ -111,32 +117,55 @@ export const HomePage: React.FC = () => {
     },
   ];
 
+  const steps = [
+    {
+      step: '01',
+      title: 'Find the real leak',
+      desc: 'Browser mein hi apna CIBIL PDF aur sabhi overdue EMIs safely audit karein.',
+      pill: '✓ Free CIBIL Audit',
+    },
+    {
+      step: '02',
+      title: 'Activate Legal Shield',
+      desc: 'Recovery calls aur ghar/office visits ko hamare paralegals par redirect karein.',
+      pill: '✓ 8AM–7PM RBI Rule',
+    },
+    {
+      step: '03',
+      title: 'Bank OTS Negotiation',
+      desc: 'Written One-Time Settlement ke zariye 35–55% tak principal/interest waiver paayein.',
+      pill: '✓ Written Letter',
+    },
+    {
+      step: '04',
+      title: 'Keep NOC & rebuild',
+      desc: 'Direct bank ko pay karein, official NDC collect karein, aur naye sire se shuru karein.',
+      pill: '✓ Official NDC',
+    },
+  ];
+
   const pillars = [
     {
       icon: <ShieldCheck className="w-5 h-5" />,
-      badge: '01 · CALL REDIRECTION',
+      badge: 'Call Redirection',
+      tint: 'bg-[#dfe3ff]',
       title: 'Paralegal Harassment Shield',
-      desc: 'Creditor calls aur ghar/office visits ko hamari paralegal team handle karti hai. Aap apni family aur kaam par focus karein — hum RBI Fair Practices rules enforce karte hain.',
+      desc: 'Creditor calls aur visits ko hamari paralegal team handle karti hai. Aap apni family aur kaam par focus karein — hum RBI Fair Practices rules enforce karte hain.',
     },
     {
       icon: <Gavel className="w-5 h-5" />,
-      badge: '02 · ADVOCATE DEFENSE',
+      badge: 'Advocate Support',
+      tint: 'bg-[#ffe3d3]',
       title: 'Legal Notice & Court Defense',
       desc: 'Experienced advocates aapko legal notices ka reply draft karne, arbitration/Section 138 guidance, aur RBI Ombudsman escalation mein poori madad karte hain.',
     },
     {
       icon: <HeartHandshake className="w-5 h-5" />,
-      badge: '03 · ZERO JUDGMENT',
+      badge: 'Zero Judgment',
+      tint: 'bg-[#e9f8d0]',
       title: 'Empathetic Debt Counseling',
       desc: 'Hamari trained team bina kisi judgment ke aapki baat sunti hai aur aapki disposable income ke hisaab se realistic, stress-free repayment roadmap banati hai.',
     },
-  ];
-
-  const steps = [
-    { step: '01', title: 'Free Debt & CIBIL Audit', desc: 'Apne sabhi loans aur recovery calls ko safely browser mein analyze karein.' },
-    { step: '02', title: 'Legal Shield Activation', desc: 'RBI Fair Practices notice ke saath unlawful calls aur threats ko turant rokein.' },
-    { step: '03', title: 'Bank OTS Negotiation', desc: 'Hamari team aapke lenders se 35–55% waiver ke liye written settlement karti hai.' },
-    { step: '04', title: 'NOC & Debt-Free Life', desc: 'Direct bank ko pay karein, official NDC lein, aur stress-free life shuru karein.' },
   ];
 
   const testimonials = [
@@ -179,56 +208,69 @@ export const HomePage: React.FC = () => {
   ];
 
   return (
-    <div className="bg-[#09090B] text-zinc-100">
-      {/* HERO SECTION: Deckerj Dark Minimalist Grid + Uiverse Micro-Interactions */}
-      <section className="relative overflow-hidden bg-grid-pattern border-b border-white/10 pt-10 pb-14 sm:pt-16 sm:pb-24 px-4 sm:px-6 lg:px-8">
-        {/* Radial Spotlight */}
-        <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[780px] h-[420px] rounded-full bg-amber-400/10 blur-[120px]" />
+    <div className="bg-white text-[#141414]">
+      {/* 1. DECKERJ-STYLE CENTERED HERO */}
+      <section className="relative overflow-hidden bg-white pt-8 pb-16 sm:pt-14 sm:pb-24 px-4 sm:px-6 lg:px-8">
+        {/* Subtle Floating Monospace Glyphs (PC) */}
+        <div className="hidden lg:block pointer-events-none select-none">
+          {floatingGlyphs.map((g) => (
+            <span
+              key={g.label}
+              className={`absolute ${g.pos} font-mono-num text-xs text-[#cbcbc6] font-medium`}
+            >
+              {g.label}
+            </span>
+          ))}
+        </div>
 
-        <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-10 lg:gap-12 items-center relative">
-          {/* Left Column */}
+        <div className="max-w-5xl mx-auto text-center space-y-6 sm:space-y-8 relative">
+          {/* Two-Tone Display Headline */}
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
-            className="lg:col-span-6 space-y-5 sm:space-y-6"
+            transition={{ duration: 0.4 }}
+            className="space-y-3"
           >
-            {/* Deckerj Monospace Status Pill */}
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono-num text-amber-300 bg-white/[0.04] border border-white/15 px-3.5 py-1.5 rounded-full">
-              <span className="uiverse-pulse-dot" />
-              <span>*WE DO NOT PROVIDE LOANS · LEGAL DEBT RESOLUTION</span>
-            </div>
-
-            <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold text-white leading-[1.06]">
-              Get Relief From{' '}
-              <span className="bg-gradient-to-r from-amber-200 via-amber-300 to-yellow-200 bg-clip-text text-transparent">
-                Creditor Harassment
-              </span>{' '}
-              &amp; Overwhelming EMIs.
+            <h1 className="font-display text-[36px] sm:text-[56px] lg:text-[68px] font-extrabold leading-[1.02] tracking-[-0.03em]">
+              <span className="block text-[#141414]">Get relief from harassment,</span>
+              <span className="block text-[#8c8c87]">settle debt with law.</span>
             </h1>
-
-            <p className="text-sm sm:text-base lg:text-lg text-zinc-400 leading-relaxed max-w-xl">
-              Relentless recovery calls, ghar ya office visits, aur legal notices se pareshan hain? Hum aapke Personal Loans, Credit Cards aur Loan Apps ko RBI-aligned One-Time Settlement (OTS) se 35–55% tak kam karne mein madad karte hain.
+            <p className="text-sm sm:text-base text-[#6b6b66] max-w-xl mx-auto">
+              RBI-aligned debt resolution &amp; anti-harassment shield across India.{' '}
+              <span className="font-semibold text-[#141414]">We do not provide loans.</span>
             </p>
+          </motion.div>
 
-            {/* Quick Qualification Bento Box (Phone & PC Friendly) */}
-            <div className="uiverse-card rounded-2xl p-4 sm:p-5 space-y-3 max-w-xl">
+          {/* Centerpiece Interactive 3D Legal Shield Card */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.45, delay: 0.08 }}
+          >
+            <Hero3DVisual />
+          </motion.div>
+
+          {/* Quick Qualification Pill Widget (Phone & PC Ergonomic) */}
+          <div className="max-w-xl mx-auto pt-4">
+            <div className="ink-card p-4 sm:p-5 text-left space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-mono-num uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                  <Terminal className="w-3.5 h-3.5" />
-                  quick-check · missed EMI in last 3 months?
+                <p className="text-xs font-mono-num font-bold text-[#141414] flex items-center gap-2">
+                  <span className="uiverse-pulse-dot" />
+                  Missed any EMI in the last 3 months?
                 </p>
-                <span className="hidden sm:inline text-[10px] font-mono-num text-zinc-500">v2.6</span>
+                <span className="text-[10px] font-mono-num px-2 py-0.5 rounded-full bg-[#f2f2f0] text-[#6b6b66]">
+                  30 sec check
+                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setMissedEmi('yes')}
-                  className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border-2 transition cursor-pointer ${
                     missedEmi === 'yes'
-                      ? 'bg-amber-300 text-zinc-950 border-amber-200 shadow-lg shadow-amber-400/20'
-                      : 'bg-white/[0.03] text-zinc-200 border-white/10 hover:bg-white/[0.08]'
+                      ? 'bg-[#1f3dff] text-white border-[#141414] shadow-[0_3px_0_#141414]'
+                      : 'bg-[#f5f5f3] text-[#141414] border-transparent hover:border-[#141414]'
                   }`}
                 >
                   Yes, Missed EMI(s)
@@ -236,10 +278,10 @@ export const HomePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setMissedEmi('no')}
-                  className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border-2 transition cursor-pointer ${
                     missedEmi === 'no'
-                      ? 'bg-amber-300 text-zinc-950 border-amber-200 shadow-lg shadow-amber-400/20'
-                      : 'bg-white/[0.03] text-zinc-200 border-white/10 hover:bg-white/[0.08]'
+                      ? 'bg-[#1f3dff] text-white border-[#141414] shadow-[0_3px_0_#141414]'
+                      : 'bg-[#f5f5f3] text-[#141414] border-transparent hover:border-[#141414]'
                   }`}
                 >
                   No, Struggling
@@ -247,211 +289,180 @@ export const HomePage: React.FC = () => {
               </div>
 
               {missedEmi && (
-                <div className="pt-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-white/10">
-                  <p className="text-xs text-emerald-300 font-medium">
+                <div className="pt-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#e8e8e4]">
+                  <p className="text-xs font-semibold text-[#1aa451]">
                     {missedEmi === 'yes'
-                      ? '✓ Eligible for Anti-Harassment Shield & OTS negotiation.'
-                      : '✓ Eligible for Preventive Restructuring & EMI relief.'}
+                      ? '✓ You qualify for Anti-Harassment Shield & OTS negotiation.'
+                      : '✓ You qualify for Preventive Restructuring & EMI relief.'}
                   </p>
-                  <Link
-                    to="/tools"
-                    className="uiverse-glow-btn !py-2 !px-4 !text-xs shrink-0"
-                  >
-                    Enroll / Free Check
-                    <ArrowRight className="w-3.5 h-3.5" />
+                  <Link to="/tools" className="btn-3d-blue px-4 py-2 text-xs shrink-0">
+                    Enroll / Free Check <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
               )}
             </div>
+          </div>
 
-            {/* Dual CTAs (Full width stack on small phones, inline on PC) */}
-            <div className="flex flex-col sm:flex-row flex-wrap gap-3 pt-1">
-              <Link to="/tools" className="uiverse-glow-btn w-full sm:w-auto">
-                <Sparkles className="w-4 h-4" />
-                Stop Harassment · Free Tools
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link to="/services" className="uiverse-glass-btn w-full sm:w-auto">
-                View Plans &amp; Pricing
-              </Link>
-            </div>
-
-            <div className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-mono-num text-zinc-400">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> 100% Confidential
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Written Agreement
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> RBI 2026 Aligned
-              </span>
-            </div>
-          </motion.div>
-
-          {/* Right Column: Interactive 3D Console */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.55, delay: 0.08 }}
-            className="lg:col-span-6"
-          >
-            <Hero3DVisual />
-          </motion.div>
+          {/* Centered Dual 3D Pill CTAs */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+            <Link to="/tools" className="btn-3d-blue h-12 px-7 text-sm w-full sm:w-auto">
+              Start Free Legal Check <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link to="/services" className="btn-3d-light h-12 px-7 text-sm w-full sm:w-auto">
+              View Plans &amp; Pricing
+            </Link>
+          </div>
         </div>
       </section>
 
-      {/* DECKERJ TABULAR METRICS STRIP */}
-      <section className="bg-[#0C0C10] border-b border-white/10 py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          {[
-            { num: '100%', label: 'RBI Fair Practices Aligned' },
-            { num: '₹0', label: 'Self-Service Legal Tools' },
-            { num: '8AM–7PM', label: 'Enforced Recovery Window' },
-            { num: 'Pan-India', label: 'Empanelled Legal Support' },
-          ].map((stat, i) => (
-            <div
-              key={i}
-              className="rounded-2xl bg-white/[0.02] border border-white/[0.07] px-4 py-3.5 text-center"
-            >
-              <p className="text-xl sm:text-3xl font-extrabold font-mono-num text-amber-300">
-                {stat.num}
-              </p>
-              <p className="text-[11px] sm:text-xs text-zinc-400 mt-1">{stat.label}</p>
-            </div>
-          ))}
+      {/* 2. DECKERJ-STYLE EDITORIAL MANIFESTO WITH PASTEL HIGHLIGHT TOKENS */}
+      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-t border-[#e8e8e4] bg-white">
+        <div className="max-w-5xl mx-auto text-center">
+          <p className="font-display text-2xl sm:text-4xl lg:text-[50px] font-bold leading-[1.18] tracking-[-0.025em] text-[#141414]">
+            We{' '}
+            <span className="inline-block px-3 py-0.5 rounded-2xl bg-[#ffe3d3] border-2 border-[#141414] -rotate-1">
+              listen
+            </span>{' '}
+            without judgment,{' '}
+            <span className="inline-block px-3 py-0.5 rounded-2xl bg-[#dfe3ff] border-2 border-[#141414] rotate-1 text-[#1f3dff]">
+              shield
+            </span>{' '}
+            you from recovery harassment,{' '}
+            <span className="inline-block px-3 py-0.5 rounded-2xl bg-[#ffd0e1] border-2 border-[#141414] -rotate-1">
+              negotiate
+            </span>{' '}
+            written OTS waivers, and help{' '}
+            <span className="inline-block px-3 py-0.5 rounded-2xl bg-[#AADF37] border-2 border-[#141414] rotate-1">
+              Pan-India
+            </span>{' '}
+            borrowers become debt-free.
+          </p>
         </div>
       </section>
 
-      {/* BENTO DEBT RELIEF CALCULATOR + MOBILE SWIPE / PC GRID */}
-      <section className="py-14 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-white/10 bg-[#09090B]">
-        <div className="max-w-7xl mx-auto space-y-14 sm:space-y-20">
-          {/* Calculator Bento Card */}
-          <div className="uiverse-card rounded-3xl p-5 sm:p-10 grid lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-5">
-              <div className="inline-flex items-center gap-2 text-[11px] font-mono-num uppercase tracking-wider text-amber-300 bg-amber-300/10 border border-amber-300/20 px-3 py-1 rounded-full">
-                <Scale className="w-3.5 h-3.5" />
-                Instant Debt Relief Estimator
-              </div>
-              <h2 className="text-2xl sm:text-4xl font-extrabold text-white leading-tight">
-                Aapka Karz Kitna{' '}
-                <span className="text-amber-300">Kam Ho Sakta Hai?</span>
+      {/* 3. GROWTH & DEBT RELIEF ESTIMATOR (DECKERJ #f2f2f0 BENTO TILES) */}
+      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-white">
+        <div className="max-w-7xl mx-auto space-y-12 sm:space-y-16">
+          {/* Split Two-Tone Header */}
+          <div className="grid lg:grid-cols-12 gap-6 items-end">
+            <div className="lg:col-span-7">
+              <h2 className="font-display text-3xl sm:text-5xl font-extrabold leading-[1.03]">
+                <span className="text-[#141414]">Debt relief, </span>
+                <span className="text-[#8c8c87]">end to end.</span>
               </h2>
-              <p className="text-sm text-zinc-400 max-w-xl">
-                Apna total unsecured loan amount slide karein aur dekhein ki RBI-aligned OTS settlement se aap kitni bachat kar sakte hain.
-              </p>
-
-              {/* Debt Type Pills */}
-              <div className="flex flex-wrap gap-2">
-                {['Credit Cards & Personal Loans', 'Instant Loan Apps', 'Business Unsecured'].map(
-                  (type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setDebtType(type)}
-                      className={`px-3.5 py-2 rounded-full text-xs font-semibold border transition cursor-pointer ${
-                        debtType === type
-                          ? 'bg-amber-300 text-zinc-950 border-amber-200'
-                          : 'bg-white/[0.04] text-zinc-300 border-white/10 hover:bg-white/[0.08]'
-                      }`}
-                    >
-                      {type}
-                    </button>
-                  )
-                )}
-              </div>
-
-              {/* Range Slider */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono-num uppercase tracking-wider text-zinc-400">
-                    Total Unsecured Debt
-                  </span>
-                  <span className="text-2xl font-bold font-mono-num text-amber-300">
-                    ₹{(debtAmount / 100000).toFixed(1)} Lakhs
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={100000}
-                  max={5000000}
-                  step={50000}
-                  value={debtAmount}
-                  onChange={(e) => setDebtAmount(Number(e.target.value))}
-                  className="w-full cursor-pointer"
-                />
-                <div className="flex justify-between text-[11px] font-mono-num text-zinc-500">
-                  <span>₹1L</span>
-                  <span>₹25L</span>
-                  <span>₹50L</span>
-                </div>
-              </div>
             </div>
+            <p className="lg:col-span-5 text-sm sm:text-base text-[#6b6b66] leading-relaxed">
+              Apna total unsecured loan amount select karein aur dekhein ki RBI-aligned One-Time Settlement se aap kitni bachat kar sakte hain.
+            </p>
+          </div>
 
-            {/* Output Terminal Card */}
-            <div className="lg:col-span-5 rounded-2xl bg-[#070709] border border-white/15 p-5 sm:p-7 space-y-5">
-              <div className="flex items-start justify-between border-b border-white/10 pb-4">
-                <div>
-                  <p className="text-[11px] font-mono-num text-zinc-400 uppercase">
-                    Est. Settlement Target
-                  </p>
-                  <p className="text-2xl sm:text-3xl font-bold font-mono-num text-amber-300 mt-1">
-                    ₹{((debtAmount * 0.48) / 100000).toFixed(2)} L
-                  </p>
-                  <p className="text-[11px] font-mono-num text-zinc-400 mt-1">
-                    ~₹{Math.round((debtAmount * 0.48) / 12).toLocaleString('en-IN')}/mo (12m)
-                  </p>
+          {/* Outer #f2f2f0 Bento Shell + Crisp #ffffff Inner Stage */}
+          <div className="tile-box p-3 sm:p-5">
+            <div className="bg-white rounded-[21px] border border-[#e8e8e4] p-5 sm:p-9 grid lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 space-y-5">
+                <div className="inline-flex items-center gap-2 text-xs font-mono-num font-bold text-[#1f3dff] bg-[#eef1ff] px-3 py-1 rounded-full">
+                  Instant Debt Relief Estimator
                 </div>
-                <div className="text-right">
-                  <p className="text-[11px] font-mono-num text-zinc-400 uppercase">
-                    Est. Savings
-                  </p>
-                  <p className="text-xl sm:text-2xl font-bold font-mono-num text-emerald-400 mt-1">
-                    ~₹{((debtAmount * 0.52) / 100000).toFixed(2)} L
-                  </p>
-                  <p className="text-[11px] font-mono-num text-emerald-400/80 mt-1">
-                    Up to 52% relief*
-                  </p>
+
+                {/* Loan Type Selector */}
+                <div className="flex flex-wrap gap-2">
+                  {['Credit Cards & Personal', 'Instant Loan Apps', 'Business Unsecured'].map(
+                    (type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setDebtType(type)}
+                        className={`px-3.5 py-2 rounded-full text-xs font-bold border-2 transition cursor-pointer ${
+                          debtType === type
+                            ? 'bg-[#141414] text-white border-[#141414]'
+                            : 'bg-[#f5f5f3] text-[#141414] border-transparent hover:border-[#141414]'
+                        }`}
+                      >
+                        {type}
+                      </button>
+                    )
+                  )}
+                </div>
+
+                {/* Slider */}
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono-num uppercase text-[#6b6b66] font-semibold">
+                      Total Unsecured Debt
+                    </span>
+                    <span className="text-2xl sm:text-3xl font-extrabold font-mono-num text-[#1f3dff]">
+                      ₹{(debtAmount / 100000).toFixed(1)} Lakhs
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={100000}
+                    max={5000000}
+                    step={50000}
+                    value={debtAmount}
+                    onChange={(e) => setDebtAmount(Number(e.target.value))}
+                    className="w-full cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[11px] font-mono-num text-[#8c8c87]">
+                    <span>₹1L</span>
+                    <span>₹25L</span>
+                    <span>₹50L</span>
+                  </div>
                 </div>
               </div>
 
-              <ul className="space-y-2.5 text-xs sm:text-sm text-zinc-300">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Anti-Harassment Shield active in 24–48 hrs</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Dedicated RBI-aligned OTS negotiator</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Official Bank Settlement Letter &amp; NOC</span>
-                </li>
-              </ul>
+              {/* Right Result Card */}
+              <div className="lg:col-span-5 ink-card bg-[#fafaf9] p-5 sm:p-7 space-y-5">
+                <div className="flex items-start justify-between border-b border-[#e8e8e4] pb-4">
+                  <div>
+                    <p className="text-[11px] font-mono-num text-[#6b6b66] uppercase font-bold">
+                      Est. OTS Target
+                    </p>
+                    <p className="text-2xl sm:text-3xl font-extrabold font-mono-num text-[#1f3dff] mt-1">
+                      ₹{((debtAmount * 0.48) / 100000).toFixed(2)} L
+                    </p>
+                    <p className="text-[11px] font-mono-num text-[#6b6b66] mt-0.5">
+                      ~₹{Math.round((debtAmount * 0.48) / 12).toLocaleString('en-IN')}/mo (12m)
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] font-mono-num text-[#6b6b66] uppercase font-bold">
+                      Est. Savings
+                    </p>
+                    <p className="text-xl sm:text-2xl font-extrabold font-mono-num text-[#1aa451] mt-1">
+                      ~₹{((debtAmount * 0.52) / 100000).toFixed(2)} L
+                    </p>
+                    <span className="inline-block mt-1 text-[10px] font-mono-num font-bold bg-[#AADF37] text-[#141414] px-2 py-0.5 rounded-full border border-[#141414]">
+                      Up to 52% relief*
+                    </span>
+                  </div>
+                </div>
 
-              <Link to="/tools" className="uiverse-glow-btn w-full">
-                Get Free Case Review
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <p className="text-[10px] font-mono-num text-zinc-500 text-center">
-                *Estimates vary by lender, overdue duration &amp; hardship profile.
-              </p>
+                <ul className="space-y-2 text-xs sm:text-sm text-[#141414]">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1aa451] shrink-0" />
+                    <span>Anti-Harassment Shield active in 24–48 hrs</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1aa451] shrink-0" />
+                    <span>Official Bank Settlement Letter &amp; NOC</span>
+                  </li>
+                </ul>
+
+                <Link to="/tools" className="btn-3d-blue h-11 w-full text-xs sm:text-sm">
+                  Get Free Case Review <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
             </div>
           </div>
 
-          {/* 4-STEP PROCESS: Horizontal Swipe Carousel on Phone, 4-Col Grid on PC */}
+          {/* 4-Column Method Tiles (Swipeable on Phone, Grid on PC) */}
           <div>
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <p className="text-[11px] font-mono-num uppercase tracking-[0.2em] text-amber-300">
-                  HOW IT WORKS
-                </p>
-                <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
-                  4 Steps to Legal Peace
-                </h2>
-              </div>
-              <span className="lg:hidden text-[11px] font-mono-num text-zinc-400">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-xs font-mono-num uppercase tracking-wider text-[#6b6b66] font-bold">
+                THE 4-STEP LOOP
+              </span>
+              <span className="lg:hidden text-xs font-mono-num text-[#1f3dff] font-bold">
                 Swipe →
               </span>
             </div>
@@ -460,48 +471,23 @@ export const HomePage: React.FC = () => {
               {steps.map((item) => (
                 <div
                   key={item.step}
-                  className="uiverse-card min-w-[78%] sm:min-w-[46%] lg:min-w-0 snap-start rounded-2xl p-6 shrink-0"
-                >
-                  <span className="text-[11px] font-mono-num font-bold text-amber-300 bg-amber-300/10 border border-amber-300/20 px-2.5 py-1 rounded-full">
-                    STEP {item.step}
-                  </span>
-                  <h3 className="text-lg font-bold text-white mt-4">{item.title}</h3>
-                  <p className="text-xs sm:text-sm text-zinc-400 mt-2 leading-relaxed">
-                    {item.desc}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 3-PILLAR HARASSMENT PROTECTION: Horizontal Swipe on Phone, 3-Col Bento on PC */}
-          <div>
-            <div className="max-w-2xl mb-8">
-              <p className="text-[11px] font-mono-num uppercase tracking-[0.2em] text-amber-300 mb-2">
-                YOUR RIGHTS · OUR LEGAL SHIELD
-              </p>
-              <h2 className="text-2xl sm:text-4xl font-bold text-white">
-                Take Control of Your Mental Peace &amp; Financial Future
-              </h2>
-            </div>
-
-            <div className="flex md:grid md:grid-cols-3 gap-5 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar pb-2">
-              {pillars.map((pillar) => (
-                <div
-                  key={pillar.title}
-                  className="uiverse-card min-w-[84%] sm:min-w-[55%] md:min-w-0 snap-start rounded-3xl p-6 sm:p-7 shrink-0 flex flex-col justify-between"
+                  className="tile-box min-w-[78%] sm:min-w-[46%] lg:min-w-0 snap-start p-5 flex flex-col justify-between shrink-0"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-5">
-                      <div className="w-11 h-11 rounded-2xl bg-amber-300/10 border border-amber-300/30 text-amber-300 flex items-center justify-center">
-                        {pillar.icon}
-                      </div>
-                      <span className="text-[10px] font-mono-num font-bold px-2.5 py-1 rounded-full bg-white/[0.05] text-zinc-300 border border-white/10">
-                        {pillar.badge}
+                    <div className="flex items-center justify-between mb-4">
+                      <span className="font-mono-num text-xs font-bold text-[#8c8c87]">
+                        {item.step}
+                      </span>
+                      <span className="text-[10px] font-mono-num font-bold bg-white border border-[#141414] px-2.5 py-0.5 rounded-full">
+                        {item.pill}
                       </span>
                     </div>
-                    <h3 className="text-xl font-bold text-white mb-2">{pillar.title}</h3>
-                    <p className="text-sm text-zinc-400 leading-relaxed">{pillar.desc}</p>
+                    <h3 className="font-display text-lg font-bold text-[#141414]">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#6b6b66] mt-2 leading-relaxed">
+                      {item.desc}
+                    </p>
                   </div>
                 </div>
               ))}
@@ -510,101 +496,155 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 3D INTERACTIVE STORY SLIDER (HIGH QUALITY, DEFERRED UNTIL SCROLLED NEARBY) */}
-      <LazyScroll3DStory />
-
-      {/* INTERACTIVE 3D CLICKABLE SERVICE CARDS */}
-      <section className="bg-[#0C0C10] py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-t border-white/10">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
-            <div className="max-w-2xl">
-              <p className="text-[11px] font-mono-num font-bold uppercase tracking-[0.2em] text-amber-300 mb-2">
-                INTERACTIVE 3D CARDS · TAP OR CLICK TO FLIP
-              </p>
-              <h2 className="text-2xl sm:text-4xl font-bold text-white tracking-tight">
-                Specialized Debt Relief Solutions
+      {/* 4. 3-PILLAR HARASSMENT PROTECTION (DECKERJ BENTO STYLE) */}
+      <section className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-white">
+        <div className="max-w-7xl mx-auto space-y-10">
+          <div className="grid lg:grid-cols-12 gap-6 items-end">
+            <div className="lg:col-span-7">
+              <h2 className="font-display text-3xl sm:text-5xl font-extrabold leading-[1.03]">
+                <span className="text-[#141414]">Legal shield is our craft. </span>
+                <span className="text-[#8c8c87]">Peace is the goal.</span>
               </h2>
             </div>
-            <Link
-              to="/services"
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-mono-num font-bold text-amber-300 hover:underline"
-            >
-              Explore All Plans <ArrowRight className="w-4 h-4" />
-            </Link>
+            <p className="lg:col-span-5 text-sm sm:text-base text-[#6b6b66]">
+              You don&apos;t have to face abusive recovery calls or legal notices alone. Here is how we stand beside you.
+            </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 perspective-1200">
-            {services.map((s, idx) => {
-              const isFlipped = flippedCard === idx;
-              return (
-                <div
-                  key={idx}
-                  onClick={() => setFlippedCard(isFlipped ? null : idx)}
-                  className="cursor-pointer h-72 relative preserve-3d"
-                >
-                  <motion.div
-                    animate={{ rotateY: isFlipped ? 180 : 0 }}
-                    transition={{ type: 'spring', stiffness: 200, damping: 22 }}
-                    className="w-full h-full relative preserve-3d"
-                  >
-                    {/* Front Face */}
-                    <div
-                      className="uiverse-card absolute inset-0 rounded-3xl p-6 flex flex-col justify-between"
-                      style={{ backfaceVisibility: 'hidden' }}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between mb-4">
-                          <div className="w-11 h-11 rounded-2xl bg-amber-300/10 border border-amber-300/30 text-amber-300 flex items-center justify-center">
-                            {s.icon}
-                          </div>
-                          <span className="text-[10px] font-mono-num font-bold px-2.5 py-1 rounded-full bg-white/[0.06] text-amber-200 border border-white/10">
-                            {s.tag}
-                          </span>
-                        </div>
-                        <h3 className="text-lg font-bold text-white mb-2">{s.title}</h3>
-                        <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">{s.short}</p>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-xs font-mono-num font-bold text-amber-300">
-                        <RotateCw className="w-3.5 h-3.5" /> Flip for strategy
-                      </div>
-                    </div>
-
-                    {/* Back Face */}
-                    <div
-                      className="absolute inset-0 rounded-3xl bg-gradient-to-br from-[#1C1610] to-[#09090B] text-white border border-amber-300/40 p-6 flex flex-col justify-between shadow-2xl"
-                      style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
-                    >
-                      <div>
-                        <p className="text-[11px] font-mono-num uppercase tracking-widest text-amber-300 font-bold mb-2">
-                          {s.backTitle}
-                        </p>
-                        <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">{s.backDesc}</p>
-                      </div>
-                      <Link
-                        to="/tools"
-                        onClick={(e) => e.stopPropagation()}
-                        className="uiverse-glow-btn !py-2.5 !text-xs w-full"
+          <div className="flex md:grid md:grid-cols-3 gap-5 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar pb-2">
+            {pillars.map((pillar) => (
+              <div
+                key={pillar.title}
+                className="tile-box min-w-[85%] sm:min-w-[55%] md:min-w-0 snap-start p-3 shrink-0"
+              >
+                <div className="bg-white rounded-[20px] border border-[#e8e8e4] p-6 h-full flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between mb-5">
+                      <div
+                        className={`w-11 h-11 rounded-2xl ${pillar.tint} border-2 border-[#141414] flex items-center justify-center text-[#141414]`}
                       >
-                        Check Eligibility <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
+                        {pillar.icon}
+                      </div>
+                      <span className="ink-pill px-3 py-1 rounded-full text-[11px] font-bold">
+                        {pillar.badge}
+                      </span>
                     </div>
-                  </motion.div>
+                    <h3 className="font-display text-xl font-bold text-[#141414] mb-2">
+                      {pillar.title}
+                    </h3>
+                    <p className="text-sm text-[#6b6b66] leading-relaxed">{pillar.desc}</p>
+                  </div>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* TESTIMONIALS */}
-      <section className="bg-[#09090B] py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/10">
+      {/* 5. HIGH-QUALITY 3D SCROLL STORY (WHITE BACKGROUND SEAMLESS MATCH) */}
+      <LazyScroll3DStory />
+
+      {/* 6. DOTTED CANVAS VAULT + 3D FLIPPING SERVICE CARDS */}
+      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-white">
+        <div className="max-w-7xl mx-auto">
+          <div className="dotted-canvas rounded-[32px] p-6 sm:p-10">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
+              <div>
+                <span className="ink-pill -rotate-2 inline-block px-3.5 py-1 rounded-full text-xs font-bold mb-3">
+                  Tap or Click Cards to Flip
+                </span>
+                <h2 className="font-display text-3xl sm:text-5xl font-extrabold text-[#141414]">
+                  Selected protections.
+                </h2>
+              </div>
+              <Link
+                to="/services"
+                className="btn-3d-dark px-5 py-2.5 text-xs"
+              >
+                Explore All Plans <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 perspective-1200">
+              {services.map((s, idx) => {
+                const isFlipped = flippedCard === idx;
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => setFlippedCard(isFlipped ? null : idx)}
+                    className="cursor-pointer h-72 relative preserve-3d"
+                  >
+                    <motion.div
+                      animate={{ rotateY: isFlipped ? 180 : 0 }}
+                      transition={{ type: 'spring', stiffness: 200, damping: 22 }}
+                      className="w-full h-full relative preserve-3d"
+                    >
+                      {/* Front Face */}
+                      <div
+                        className="ink-card absolute inset-0 p-6 flex flex-col justify-between"
+                        style={{ backfaceVisibility: 'hidden' }}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between mb-4">
+                            <div className="w-11 h-11 rounded-2xl bg-[#eef1ff] border-2 border-[#141414] text-[#1f3dff] flex items-center justify-center">
+                              {s.icon}
+                            </div>
+                            <span className="text-[10px] font-mono-num font-bold px-2.5 py-1 rounded-full bg-[#AADF37] text-[#141414] border border-[#141414]">
+                              {s.tag}
+                            </span>
+                          </div>
+                          <h3 className="font-display text-lg font-bold text-[#141414] mb-2">
+                            {s.title}
+                          </h3>
+                          <p className="text-xs sm:text-sm text-[#6b6b66] leading-relaxed">
+                            {s.short}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs font-mono-num font-bold text-[#1f3dff]">
+                          <RotateCw className="w-3.5 h-3.5" /> Flip for strategy
+                        </div>
+                      </div>
+
+                      {/* Back Face */}
+                      <div
+                        className="absolute inset-0 rounded-[22px] bg-[#141414] text-white border-2 border-[#141414] shadow-[0_5px_0_#1f3dff] p-6 flex flex-col justify-between"
+                        style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+                      >
+                        <div>
+                          <p className="text-[11px] font-mono-num uppercase tracking-widest text-[#AADF37] font-bold mb-2">
+                            {s.backTitle}
+                          </p>
+                          <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                            {s.backDesc}
+                          </p>
+                        </div>
+                        <Link
+                          to="/tools"
+                          onClick={(e) => e.stopPropagation()}
+                          className="btn-3d-blue py-2.5 text-xs w-full"
+                        >
+                          Check Eligibility <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+                    </motion.div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 7. TESTIMONIALS */}
+      <section className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-white border-t border-[#e8e8e4]">
         <div className="max-w-7xl mx-auto">
           <div className="max-w-2xl mb-10">
-            <p className="text-[11px] font-mono-num uppercase tracking-[0.2em] text-amber-300 mb-2">
-              REAL BORROWER STORIES
-            </p>
-            <h2 className="text-2xl sm:text-4xl font-bold text-white">
-              From Sleepless Nights to Legal Peace of Mind
+            <span className="ink-pill rotate-1 inline-block px-3.5 py-1 rounded-full text-xs font-bold mb-3">
+              Real Borrower Stories
+            </span>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#141414]">
+              From sleepless nights{' '}
+              <span className="text-[#8c8c87]">to legal peace of mind.</span>
             </h2>
           </div>
 
@@ -612,19 +652,21 @@ export const HomePage: React.FC = () => {
             {testimonials.map((t, i) => (
               <div
                 key={i}
-                className="uiverse-card min-w-[85%] sm:min-w-[55%] md:min-w-0 snap-start rounded-3xl p-6 flex flex-col justify-between shrink-0"
+                className="ink-card min-w-[85%] sm:min-w-[55%] md:min-w-0 snap-start p-6 flex flex-col justify-between shrink-0"
               >
                 <div>
-                  <div className="flex gap-1 text-amber-300 mb-4">
+                  <div className="flex gap-1 text-[#1f3dff] mb-4">
                     {[...Array(5)].map((_, idx) => (
                       <Star key={idx} className="w-4 h-4 fill-current" />
                     ))}
                   </div>
-                  <p className="text-sm text-zinc-300 leading-relaxed mb-6">&ldquo;{t.quote}&rdquo;</p>
+                  <p className="text-sm text-[#141414] leading-relaxed mb-6">
+                    &ldquo;{t.quote}&rdquo;
+                  </p>
                 </div>
-                <div className="pt-4 border-t border-white/10">
-                  <p className="font-bold text-white text-sm">{t.name}</p>
-                  <p className="text-xs font-mono-num text-zinc-400">
+                <div className="pt-4 border-t border-[#e8e8e4]">
+                  <p className="font-bold text-[#141414] text-sm">{t.name}</p>
+                  <p className="text-xs font-mono-num text-[#6b6b66]">
                     {t.city} · {t.debt}
                   </p>
                 </div>
@@ -634,32 +676,29 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* FAQ ACCORDION */}
-      <section className="bg-[#0C0C10] py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/10">
+      {/* 8. FAQ ACCORDION */}
+      <section className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-white">
         <div className="max-w-3xl mx-auto">
-          <h2 className="text-2xl sm:text-4xl font-bold text-white text-center mb-10">
-            Frequently Asked Questions
+          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#141414] text-center mb-10">
+            Frequently Asked <span className="text-[#8c8c87]">Questions</span>
           </h2>
           <div className="space-y-3">
             {faqs.map((f, i) => (
-              <div
-                key={i}
-                className="rounded-2xl bg-white/[0.03] border border-white/10 overflow-hidden"
-              >
+              <div key={i} className="ink-card !rounded-2xl overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left font-bold text-sm sm:text-base text-white cursor-pointer"
+                  className="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left font-bold text-sm sm:text-base text-[#141414] cursor-pointer"
                 >
                   <span>{f.q}</span>
                   <ChevronDown
-                    className={`w-4 h-4 text-amber-300 transition shrink-0 ml-3 ${
+                    className={`w-4 h-4 text-[#1f3dff] transition shrink-0 ml-3 ${
                       openFaq === i ? 'rotate-180' : ''
                     }`}
                   />
                 </button>
                 {openFaq === i && (
-                  <div className="px-5 sm:px-6 pb-5 text-sm text-zinc-400 leading-relaxed border-t border-white/10 pt-3">
+                  <div className="px-5 sm:px-6 pb-5 text-sm text-[#6b6b66] leading-relaxed border-t border-[#e8e8e4] pt-3">
                     {f.a}
                   </div>
                 )}

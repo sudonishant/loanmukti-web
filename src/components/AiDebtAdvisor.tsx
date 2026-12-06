@@ -163,7 +163,7 @@ export const AiDebtAdvisor: React.FC = () => {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="uiverse-glow-btn !py-2.5 !px-4 !text-xs shadow-2xl"
+          className="btn-3d-blue py-2.5 px-4 text-xs cursor-pointer"
           aria-label="Open AI Debt Advisor"
         >
           <Sparkles className="w-4 h-4" />
