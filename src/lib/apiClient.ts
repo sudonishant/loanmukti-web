@@ -453,9 +453,13 @@ export async function updateCaseRequest(input: {
   }
 
   try {
+    const session = getSavedSession();
     const res = await fetch('/api/cases', {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      },
       body: JSON.stringify(input),
     });
     if (res.headers.get('content-type')?.includes('application/json')) {

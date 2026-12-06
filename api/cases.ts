@@ -1,4 +1,32 @@
+import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+
+const AUTH_SECRET =
+  process.env.AUTH_SECRET ||
+  process.env.VITE_AUTH_SECRET ||
+  'loanmukti-preview-hmac-secret-2026';
+
+function verifyAdminHeader(req: IncomingMessage): boolean {
+  const auth = req.headers.authorization || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', AUTH_SECRET)
+    .update(encoded)
+    .digest('base64url');
+  if (sig !== expectedSig) return false;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+      role?: string;
+      exp?: number;
+    };
+    return payload.role === 'admin' && typeof payload.exp === 'number' && Date.now() < payload.exp;
+  } catch {
+    return false;
+  }
+}
 
 export interface DebtCase {
   id: string;
@@ -182,6 +210,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   if (req.method === 'PATCH') {
+    if (!verifyAdminHeader(req)) {
+      return sendJson(res, 401, { ok: false, error: 'Admin authorization required.' });
+    }
     const body = await readBody(req);
     const id = String(body.id || '');
     const idx = cases.findIndex((c) => c.id === id);

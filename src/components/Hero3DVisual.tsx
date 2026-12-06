@@ -26,7 +26,7 @@ export const Hero3DVisual: React.FC = () => {
       {/* Left Handwritten Cobalt Annotation (Desktop) */}
       <div className="hidden lg:block absolute -left-44 top-12 w-40 text-right pointer-events-none">
         <p className="font-hand text-xl text-[#1f3dff] leading-tight -rotate-6">
-          100% legal &amp; confidential, if we&apos;re being formal
+          100% legal &amp; confidential protection
         </p>
         <svg
           className="w-16 h-10 ml-auto mt-1 text-[#1f3dff]"

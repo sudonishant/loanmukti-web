@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#1f3dff"/>
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#141414" stroke-width="3"/>
+  <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="26" fill="#AADF37">LM</text>
+</svg>

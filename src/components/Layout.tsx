@@ -13,6 +13,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import type { AuthSession } from '../lib/session';
+import { trackEvent } from '../lib/analytics';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -194,8 +195,12 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
               {[
                 { label: 'Services & Plans', to: '/services', rot: '-rotate-2' },
                 { label: 'Free Tools', to: '/tools', rot: 'rotate-1' },
-                { label: 'RBI Rights Forum', to: '/rights', rot: '-rotate-1' },
-                { label: 'User Portal', to: '/portal', rot: 'rotate-2' },
+                { label: 'RBI Rights', to: '/rights', rot: '-rotate-1' },
+                { label: 'About', to: '/about', rot: 'rotate-1' },
+                { label: 'Contact', to: '/contact', rot: '-rotate-1' },
+                { label: 'Privacy', to: '/privacy', rot: 'rotate-2' },
+                { label: 'Terms', to: '/terms', rot: '-rotate-2' },
+                { label: 'Disclaimer', to: '/disclaimer', rot: 'rotate-1' },
               ].map((item) => (
                 <Link
                   key={item.to}
@@ -251,9 +256,10 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
 
       {/* Desktop Floating WhatsApp Pill (Left Corner — Zero Overlap) */}
       <a
-        href="https://wa.me/919876543210?text=Hello%20LoanMukti%2C%20I%20need%20confidential%20help%20with%20loan%20settlement%20and%20recovery%20harassment."
+        href="https://wa.me/919263957364?text=Hello%20LoanMukti%2C%20I%20need%20confidential%20help%20with%20loan%20settlement%20and%20recovery%20harassment."
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => trackEvent('whatsapp_click', { location: 'floating_pill' })}
         aria-label="Chat on WhatsApp"
         className="hidden lg:inline-flex fixed bottom-5 left-5 z-40 ink-pill -rotate-2 hover:rotate-0 items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold text-[#141414]"
       >

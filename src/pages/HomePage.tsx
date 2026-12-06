@@ -232,7 +232,7 @@ export const HomePage: React.FC = () => {
             className="space-y-3"
           >
             <h1 className="font-display text-[36px] sm:text-[56px] lg:text-[68px] font-extrabold leading-[1.02] tracking-[-0.03em]">
-              <span className="block text-[#141414]">Get relief from harassment,</span>
+              <span className="block text-[#141414]">Get relief from harassment,{' '}</span>
               <span className="block text-[#8c8c87]">settle debt with law.</span>
             </h1>
             <p className="text-sm sm:text-base text-[#6b6b66] max-w-xl mx-auto">
@@ -442,6 +442,9 @@ export const HomePage: React.FC = () => {
                 <Link to="/tools" className="btn-3d-blue h-11 w-full text-xs sm:text-sm">
                   Get Free Case Review <ArrowRight className="w-4 h-4" />
                 </Link>
+                <p className="text-[10px] font-mono-num text-[#6b6b66] text-center leading-relaxed">
+                  *Illustrative estimates only. Actual OTS waivers (typically 35–55%) depend on lender policy, overdue duration, and hardship review.
+                </p>
               </div>
             </div>
           </div>
@@ -636,6 +639,9 @@ export const HomePage: React.FC = () => {
               From sleepless nights{' '}
               <span className="text-[#8c8c87]">to legal peace of mind.</span>
             </h2>
+            <p className="text-xs text-[#6b6b66] mt-2">
+              Names abbreviated for borrower privacy; settlement outcomes vary by individual lender and hardship profile.
+            </p>
           </div>
 
           <div className="flex md:grid md:grid-cols-3 gap-5 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar pb-2">

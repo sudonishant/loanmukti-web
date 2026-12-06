@@ -17,6 +17,7 @@ import {
   verifyOtpRequest,
   type AuthSession,
 } from '../lib/apiClient';
+import { trackEvent } from '../lib/analytics';
 
 interface LoginPageProps {
   onLoginSuccess: (session: AuthSession) => void;
@@ -107,6 +108,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       token: res.token,
     };
     onLoginSuccess(session);
+    trackEvent('otp_verified', { method: 'email' });
     navigate('/portal');
   };
 

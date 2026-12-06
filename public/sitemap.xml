@@ -21,8 +21,28 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://loanmukti.neeshant.in/login</loc>
+    <loc>https://loanmukti.neeshant.in/about</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://loanmukti.neeshant.in/contact</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://loanmukti.neeshant.in/privacy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://loanmukti.neeshant.in/terms</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://loanmukti.neeshant.in/disclaimer</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.5</priority>
   </url>
 </urlset>

@@ -65,6 +65,7 @@ export const Scroll3DStory: React.FC = () => {
   const [textVisible, setTextVisible] = useState(true);
   const [progressPct, setProgressPct] = useState(0);
   const [loadingCount, setLoadingCount] = useState(5);
+  const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -111,6 +112,7 @@ export const Scroll3DStory: React.FC = () => {
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     } catch {
+      setWebglFailed(true);
       return;
     }
 
@@ -408,6 +410,8 @@ export const Scroll3DStory: React.FC = () => {
     },
   ];
 
+  if (webglFailed) return null;
+
   const active = chapters[chapterIdx];
 
   return (
@@ -417,9 +421,8 @@ export const Scroll3DStory: React.FC = () => {
         <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
         {loadingCount > 0 && (
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex items-center gap-2 bg-[#5B170E] text-[#F6EFE2] px-5 py-2.5 rounded-full shadow-xl text-xs font-bold">
-            <Loader2 className="w-4 h-4 animate-spin text-[#E8E7B0]" />
-            Loading 3D Scene ({5 - loadingCount}/5)...
+          <div className="sr-only" aria-live="polite">
+            Initializing interactive view
           </div>
         )}
 

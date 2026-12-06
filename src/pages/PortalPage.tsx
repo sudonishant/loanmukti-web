@@ -25,6 +25,7 @@ import {
   type CaseMessage,
 } from '../lib/apiClient';
 import type { AuthSession } from '../lib/session';
+import { trackEvent } from '../lib/analytics';
 
 interface PortalPageProps {
   session: AuthSession | null;
@@ -95,6 +96,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
     });
     setSaving(false);
     if (res.ok && res.caseItem) {
+      trackEvent('case_enrolled', { debt_amount: debtAmount });
       setCases((prev) => [res.caseItem!, ...prev]);
       setSelectedCase(res.caseItem);
       setShowEnroll(false);
