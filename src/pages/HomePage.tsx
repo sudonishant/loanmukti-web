@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -17,7 +17,51 @@ import {
   Gavel,
 } from 'lucide-react';
 import { Hero3DVisual } from '../components/Hero3DVisual';
-import { Scroll3DStory } from '../components/Scroll3DStory';
+
+const Scroll3DStory = lazy(() =>
+  import('../components/Scroll3DStory').then((m) => ({ default: m.Scroll3DStory }))
+);
+
+const LazyScroll3DStory: React.FC = () => {
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || shouldLoad) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '500px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shouldLoad]);
+
+  return (
+    <div ref={sentinelRef}>
+      {shouldLoad ? (
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] bg-white flex items-center justify-center text-sm font-medium text-[#5B170E]">
+              Loading 3D Experience...
+            </div>
+          }
+        >
+          <Scroll3DStory />
+        </Suspense>
+      ) : (
+        <div className="min-h-[60vh] bg-white flex items-center justify-center text-sm font-medium text-[#5B170E]/70">
+          Scroll down to explore the 3D Debt Shield Story
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const HomePage: React.FC = () => {
   const [flippedCard, setFlippedCard] = useState<number | null>(null);
@@ -416,8 +460,8 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 3D INTERACTIVE STORY SLIDER (SHOWN ON SCROLL BELOW HERO) */}
-      <Scroll3DStory />
+      {/* 3D INTERACTIVE STORY SLIDER (DEFERRED UNTIL SCROLLED NEARBY) */}
+      <LazyScroll3DStory />
 
       {/* INTERACTIVE 3D CLICKABLE SERVICE CARDS */}
       <section className="bg-[#F6EFE2] py-20 sm:py-28 px-4 sm:px-6 lg:px-8">
