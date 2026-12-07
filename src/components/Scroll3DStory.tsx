@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { ArrowRight, ChevronDown, Loader2 } from 'lucide-react';
+import { loadCachedGLTF } from '../lib/glbCache';
 
 interface LoadedRig {
   root: THREE.Object3D;
@@ -40,6 +38,27 @@ function playClip(rig: LoadedRig | null, preferredNames: string[]) {
   rig.currentAction = targetName;
 }
 
+function warmUpRigTextures(renderer: THREE.WebGLRenderer, root: THREE.Object3D) {
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    mats.forEach((m) => {
+      const std = m as THREE.MeshStandardMaterial;
+      if (!std) return;
+      [std.map, std.normalMap, std.roughnessMap, std.metalnessMap, std.emissiveMap].forEach((tex) => {
+        if (tex) {
+          try {
+            renderer.initTexture(tex);
+          } catch {
+            // ignore
+          }
+        }
+      });
+    });
+  });
+}
+
 function buildRigFromClone(
   sourceScene: THREE.Object3D,
   animations: THREE.AnimationClip[],
@@ -66,10 +85,11 @@ export const Scroll3DStory: React.FC = () => {
   const mountRef = useRef<HTMLDivElement>(null);
   const targetProgressRef = useRef(0);
   const currentProgressRef = useRef(0);
+  const lastChapterRef = useRef(0);
+  const lastTextVisibleRef = useRef(true);
 
   const [chapterIdx, setChapterIdx] = useState(0);
   const [textVisible, setTextVisible] = useState(true);
-  const [progressPct, setProgressPct] = useState(0);
   const [loadingCount, setLoadingCount] = useState(5);
   const [webglFailed, setWebglFailed] = useState(false);
 
@@ -82,18 +102,26 @@ export const Scroll3DStory: React.FC = () => {
       const raw = -rect.top / scrollable;
       const p = Math.max(0, Math.min(1, raw));
       targetProgressRef.current = p;
-      setProgressPct(Math.round(p * 100));
 
       const inTransition =
         (p > 0.21 && p < 0.27) ||
         (p > 0.51 && p < 0.57) ||
         (p > 0.77 && p < 0.83);
-      setTextVisible(!inTransition);
+      const nextTextVisible = !inTransition;
+      if (lastTextVisibleRef.current !== nextTextVisible) {
+        lastTextVisibleRef.current = nextTextVisible;
+        setTextVisible(nextTextVisible);
+      }
 
-      if (p < 0.25) setChapterIdx(0);
-      else if (p < 0.55) setChapterIdx(1);
-      else if (p < 0.80) setChapterIdx(2);
-      else setChapterIdx(3);
+      let nextChapter = 3;
+      if (p < 0.25) nextChapter = 0;
+      else if (p < 0.55) nextChapter = 1;
+      else if (p < 0.80) nextChapter = 2;
+
+      if (lastChapterRef.current !== nextChapter) {
+        lastChapterRef.current = nextChapter;
+        setChapterIdx(nextChapter);
+      }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -116,13 +144,17 @@ export const Scroll3DStory: React.FC = () => {
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+      });
     } catch {
       setWebglFailed(true);
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -144,7 +176,7 @@ export const Scroll3DStory: React.FC = () => {
 
     // Warm Pedestal Floor
     const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(4.8, 64),
+      new THREE.CircleGeometry(4.8, 48),
       new THREE.MeshStandardMaterial({ color: 0xf6efe2, roughness: 0.95 })
     );
     floor.rotation.x = -Math.PI / 2;
@@ -160,11 +192,10 @@ export const Scroll3DStory: React.FC = () => {
       roughness: 0.2,
       metalness: 0.8,
     });
-    const shieldRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.06, 16, 64), shieldMat);
+    const shieldRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.06, 12, 48), shieldMat);
     shieldRing.position.set(0, 1.15, 0.9);
     scene.add(shieldRing);
 
-    const loader = new GLTFLoader();
     const rigs: {
       father: LoadedRig | null;
       bouncer1: LoadedRig | null;
@@ -182,13 +213,22 @@ export const Scroll3DStory: React.FC = () => {
     };
 
     let disposed = false;
+    let compiledAll = false;
 
-    const onAssetReady = () => {
+    const onAssetReady = (rigRoot?: THREE.Object3D) => {
       if (disposed) return;
+      if (rigRoot) {
+        warmUpRigTextures(renderer, rigRoot);
+      }
       setLoadingCount((c) => {
         const next = Math.max(0, c - 1);
-        if (next === 0) {
+        if (next === 0 && !compiledAll) {
+          compiledAll = true;
           try {
+            // Ensure every rig is temporarily visible during shader precompilation
+            Object.values(rigs).forEach((r) => {
+              if (r) r.root.visible = true;
+            });
             renderer.compile(scene, camera);
           } catch {
             // ignore compile errors
@@ -198,55 +238,45 @@ export const Scroll3DStory: React.FC = () => {
       });
     };
 
-    // 1. Father (100% Male Crisp Professional Shirt & Trousers — Unique Outfit #1)
-    loader.load(
-      '/models/father_male/The_Airline_Pilot.glb',
-      (gltf) => {
+    // 1. Father
+    loadCachedGLTF('/models/father_male/The_Airline_Pilot.glb')
+      .then((gltf) => {
         if (disposed) return;
         const father = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 0], 0, 1.02);
         playClip(father, ['block', 'talk_gestures', 'idle']);
         rigs.father = father;
         scene.add(father.root);
-        onAssetReady();
-      },
-      undefined,
-      () => onAssetReady()
-    );
+        onAssetReady(father.root);
+      })
+      .catch(() => onAssetReady());
 
-    // 2. Son (Casual Male Shirt & Trousers — Unique Outfit #2, No Camera/Props)
-    loader.load(
-      '/models/borrower/The_Resort_Guest.glb',
-      (gltf) => {
+    // 2. Son
+    loadCachedGLTF('/models/borrower/The_Resort_Guest.glb')
+      .then((gltf) => {
         if (disposed) return;
         const son = buildRigFromClone(gltf.scene, gltf.animations, [-6.0, 0, 0.45], 0.35, 0.62);
         playClip(son, ['idle']);
         rigs.son = son;
         scene.add(son.root);
-        onAssetReady();
-      },
-      undefined,
-      () => onAssetReady()
-    );
+        onAssetReady(son.root);
+      })
+      .catch(() => onAssetReady());
 
-    // 3. LoanMukti Advocate (Formal Suit & Briefcase — Unique Outfit #3)
-    loader.load(
-      '/models/advocate/The_Corporate_High-Flier.glb',
-      (gltf) => {
+    // 3. LoanMukti Advocate
+    loadCachedGLTF('/models/advocate/The_Corporate_High-Flier.glb')
+      .then((gltf) => {
         if (disposed) return;
         const adv = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 5.8], Math.PI, 1.0);
         playClip(adv, ['talk_gestures', 'idle']);
         rigs.advocate = adv;
         scene.add(adv.root);
-        onAssetReady();
-      },
-      undefined,
-      () => onAssetReady()
-    );
+        onAssetReady(adv.root);
+      })
+      .catch(() => onAssetReady());
 
-    // 2. Two Recovery Bouncers (Single Download + Clone)
-    loader.load(
-      '/models/agent/The_Bodyguard.glb',
-      (gltf) => {
+    // 4. Two Recovery Bouncers
+    loadCachedGLTF('/models/agent/The_Bodyguard.glb')
+      .then((gltf) => {
         if (disposed) return;
         const b1 = buildRigFromClone(gltf.scene, gltf.animations, [-1.25, 0, 0.35], 0.85, 1.03);
         playClip(b1, ['push', 'fight_idle']);
@@ -267,26 +297,21 @@ export const Scroll3DStory: React.FC = () => {
         playClip(b2, ['fight_idle', 'phone_call']);
         rigs.bouncer2 = b2;
         scene.add(b2.root);
-        onAssetReady();
-      },
-      undefined,
-      () => onAssetReady()
-    );
+        onAssetReady(b1.root);
+      })
+      .catch(() => onAssetReady());
 
-    // 3. Wife (Daughter removed as requested)
-    loader.load(
-      '/models/wife/The_Female_Executive.glb',
-      (gltf) => {
+    // 5. Wife
+    loadCachedGLTF('/models/wife/The_Female_Executive.glb')
+      .then((gltf) => {
         if (disposed) return;
         const wife = buildRigFromClone(gltf.scene, gltf.animations, [5.8, 0, 0.1], -0.3, 0.96);
         playClip(wife, ['idle', 'talk_gestures']);
         rigs.wife = wife;
         scene.add(wife.root);
-        onAssetReady();
-      },
-      undefined,
-      () => onAssetReady()
-    );
+        onAssetReady(wife.root);
+      })
+      .catch(() => onAssetReady());
 
     const clock = new THREE.Clock();
     let animId = 0;
@@ -309,7 +334,7 @@ export const Scroll3DStory: React.FC = () => {
       const advocateExit = Math.max(0, Math.min(1, (p - 0.55) / 0.2));
       const familyPhase = Math.max(0, Math.min(1, (p - 0.72) / 0.24));
 
-      // Consistent Father
+      // Consistent Father (always visible)
       if (rigs.father) {
         rigs.father.mixer.update(dt);
         if (p < 0.22) playClip(rigs.father, ['block', 'dodge_left']);
@@ -318,49 +343,71 @@ export const Scroll3DStory: React.FC = () => {
         else playClip(rigs.father, ['jump', 'idle']);
       }
 
-      // 2 Bouncers
+      // 2 Bouncers (skip skinning once far retreated off-camera)
+      const bouncersActive = shieldPhase < 0.98;
       if (rigs.bouncer1) {
-        rigs.bouncer1.mixer.update(dt);
-        rigs.bouncer1.root.position.set(-1.25 - shieldPhase * 8.0, 0, 0.35 - shieldPhase * 3.0);
-        if (shieldPhase > 0.1 && shieldPhase < 0.45) playClip(rigs.bouncer1, ['stumble_recover', 'walk']);
-        else if (shieldPhase >= 0.45) playClip(rigs.bouncer1, ['walk', 'idle']);
-        else playClip(rigs.bouncer1, ['push', 'fight_idle']);
+        rigs.bouncer1.root.visible = bouncersActive || !compiledAll;
+        if (bouncersActive) {
+          rigs.bouncer1.mixer.update(dt);
+          rigs.bouncer1.root.position.set(-1.25 - shieldPhase * 8.0, 0, 0.35 - shieldPhase * 3.0);
+          if (shieldPhase > 0.1 && shieldPhase < 0.45) playClip(rigs.bouncer1, ['stumble_recover', 'walk']);
+          else if (shieldPhase >= 0.45) playClip(rigs.bouncer1, ['walk', 'idle']);
+          else playClip(rigs.bouncer1, ['push', 'fight_idle']);
+        }
       }
 
       if (rigs.bouncer2) {
-        rigs.bouncer2.mixer.update(dt);
-        rigs.bouncer2.root.position.set(1.25 + shieldPhase * 8.0, 0, 0.35 - shieldPhase * 3.0);
-        if (shieldPhase > 0.1 && shieldPhase < 0.45) playClip(rigs.bouncer2, ['stumble_recover', 'walk']);
-        else if (shieldPhase >= 0.45) playClip(rigs.bouncer2, ['walk', 'idle']);
-        else playClip(rigs.bouncer2, ['fight_idle', 'phone_call']);
+        rigs.bouncer2.root.visible = bouncersActive || !compiledAll;
+        if (bouncersActive) {
+          rigs.bouncer2.mixer.update(dt);
+          rigs.bouncer2.root.position.set(1.25 + shieldPhase * 8.0, 0, 0.35 - shieldPhase * 3.0);
+          if (shieldPhase > 0.1 && shieldPhase < 0.45) playClip(rigs.bouncer2, ['stumble_recover', 'walk']);
+          else if (shieldPhase >= 0.45) playClip(rigs.bouncer2, ['walk', 'idle']);
+          else playClip(rigs.bouncer2, ['fight_idle', 'phone_call']);
+        }
       }
 
-      // Advocate
+      // Advocate (skip skinning when off-camera before chapter 2 or after chapter 3 exit)
+      const advActive = shieldPhase > 0.02 && advocateExit < 0.98;
       if (rigs.advocate) {
-        rigs.advocate.mixer.update(dt);
-        const advZ = THREE.MathUtils.lerp(5.8, 1.15, shieldPhase) + advocateExit * 5.0;
-        const advX = advocateExit * -3.8;
-        rigs.advocate.root.position.set(advX, 0, advZ);
+        rigs.advocate.root.visible = advActive || !compiledAll;
+        if (advActive) {
+          rigs.advocate.mixer.update(dt);
+          const advZ = THREE.MathUtils.lerp(5.8, 1.15, shieldPhase) + advocateExit * 5.0;
+          const advX = advocateExit * -3.8;
+          rigs.advocate.root.position.set(advX, 0, advZ);
+        }
       }
 
-      // Wife & Son
+      // Wife & Son (skip skinning until final reunion phase)
+      const familyActive = familyPhase > 0.01;
       if (rigs.wife) {
-        rigs.wife.mixer.update(dt);
-        rigs.wife.root.position.x = THREE.MathUtils.lerp(5.8, 0.95, familyPhase);
-        if (familyPhase > 0.1 && familyPhase < 0.85) playClip(rigs.wife, ['walk', 'idle']);
-        else playClip(rigs.wife, ['idle', 'talk_gestures']);
+        rigs.wife.root.visible = familyActive || !compiledAll;
+        if (familyActive) {
+          rigs.wife.mixer.update(dt);
+          rigs.wife.root.position.x = THREE.MathUtils.lerp(5.8, 0.95, familyPhase);
+          if (familyPhase > 0.1 && familyPhase < 0.85) playClip(rigs.wife, ['walk', 'idle']);
+          else playClip(rigs.wife, ['idle', 'talk_gestures']);
+        }
       }
 
       if (rigs.son) {
-        rigs.son.mixer.update(dt);
-        rigs.son.root.position.x = THREE.MathUtils.lerp(-6.0, -0.95, familyPhase);
-        if (familyPhase > 0.78) playClip(rigs.son, ['jump', 'idle']);
-        else playClip(rigs.son, ['idle']);
+        rigs.son.root.visible = familyActive || !compiledAll;
+        if (familyActive) {
+          rigs.son.mixer.update(dt);
+          rigs.son.root.position.x = THREE.MathUtils.lerp(-6.0, -0.95, familyPhase);
+          if (familyPhase > 0.78) playClip(rigs.son, ['jump', 'idle']);
+          else playClip(rigs.son, ['idle']);
+        }
       }
 
-      shieldMat.opacity = shieldPhase * (1 - familyPhase * 0.85) * 0.92;
-      shieldRing.scale.setScalar(0.7 + shieldPhase * 0.48);
-      shieldRing.rotation.z = t * 0.9;
+      const ringOpacity = shieldPhase * (1 - familyPhase * 0.85) * 0.92;
+      shieldRing.visible = ringOpacity > 0.01;
+      if (shieldRing.visible) {
+        shieldMat.opacity = ringOpacity;
+        shieldRing.scale.setScalar(0.7 + shieldPhase * 0.48);
+        shieldRing.rotation.z = t * 0.9;
+      }
 
       // Smooth Parallax Camera
       camera.position.x = Math.sin(p * Math.PI * 1.4) * 0.7;

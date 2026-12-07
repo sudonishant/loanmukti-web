@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Hero3DVisual } from '../components/Hero3DVisual';
 import { BelowShieldCartoonScene } from '../components/Hero2DCartoon';
+import { preloadAll3DModels } from '../lib/glbCache';
 
 const Scroll3DStory = lazy(() =>
   import('../components/Scroll3DStory').then((m) => ({ default: m.Scroll3DStory }))
@@ -36,7 +37,7 @@ const LazyScroll3DStory: React.FC = () => {
           observer.disconnect();
         }
       },
-      { rootMargin: '500px' }
+      { rootMargin: '1400px' }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -69,6 +70,10 @@ export const HomePage: React.FC = () => {
   const [debtAmount, setDebtAmount] = useState<number>(800000);
   const [debtType, setDebtType] = useState<string>('Credit Cards & Personal');
   const [missedEmi, setMissedEmi] = useState<'yes' | 'no' | null>(null);
+
+  useEffect(() => {
+    preloadAll3DModels();
+  }, []);
 
   const floatingGlyphs = [
     { label: 'RBI 2026', pos: 'top-14 left-[8%]' },

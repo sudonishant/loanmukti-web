@@ -41,7 +41,7 @@ export const Hero3DVisual: React.FC = () => {
           <path d="M62 22 L73 28 L64 36" />
         </svg>
       </div>
-      <div className="hidden lg:block absolute -left-52 top-28 z-10">
+      <div className="hidden lg:block absolute -left-56 top-24 z-0">
         <LeftProblemCartoon2D protectedMode={settled} />
       </div>
 
