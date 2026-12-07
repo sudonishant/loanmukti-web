@@ -483,8 +483,25 @@ export async function updateCaseRequest(input: {
   return { ok: true, caseItem: updatedCase };
 }
 
-// --- CASE COUNSELOR CHAT (CLOUD FIRESTORE + LOCAL FALLBACK) ---
+// --- CASE COUNSELOR CHAT (BACKEND API + CLOUD FIRESTORE + LOCAL FALLBACK) ---
 export async function fetchCaseMessages(caseId: string): Promise<CaseMessage[]> {
+  try {
+    const res = await fetch(`/api/cases?action=messages&caseId=${encodeURIComponent(caseId)}`);
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+      const data = (await res.json()) as { ok: boolean; messages?: CaseMessage[] };
+      if (data.ok && data.messages) {
+        try {
+          localStorage.setItem(`${LOCAL_CHAT_KEY}_${caseId}`, JSON.stringify(data.messages));
+        } catch {
+          // ignore
+        }
+        return data.messages;
+      }
+    }
+  } catch {
+    // fall through
+  }
+
   if (isFirebaseConfigured && firestoreDb) {
     try {
       const q = query(
@@ -523,7 +540,7 @@ export async function sendCaseMessage(
   senderName: string,
   text: string
 ): Promise<CaseMessage> {
-  const msg: CaseMessage = {
+  let savedMsg: CaseMessage = {
     id: `msg-${Date.now()}`,
     sender: 'user',
     senderName,
@@ -531,20 +548,37 @@ export async function sendCaseMessage(
     createdAt: new Date().toISOString(),
   };
 
+  try {
+    const res = await fetch(`/api/cases?action=messages&caseId=${encodeURIComponent(caseId)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ senderName, text }),
+    });
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+      const data = (await res.json()) as { ok: boolean; message?: CaseMessage };
+      if (data.ok && data.message) {
+        savedMsg = data.message;
+      }
+    }
+  } catch {
+    // fall through
+  }
+
   if (isFirebaseConfigured && firestoreDb) {
     try {
-      await setDoc(doc(firestoreDb, 'cases', caseId, 'messages', msg.id), msg);
+      await setDoc(doc(firestoreDb, 'cases', caseId, 'messages', savedMsg.id), savedMsg);
     } catch {
-      // fall through to local
+      // ignore
     }
   }
 
-  const existing = await fetchCaseMessages(caseId);
-  const next = existing.some((m) => m.id === msg.id) ? existing : [...existing, msg];
   try {
+    const raw = localStorage.getItem(`${LOCAL_CHAT_KEY}_${caseId}`);
+    const existing = raw ? (JSON.parse(raw) as CaseMessage[]) : [];
+    const next = existing.some((m) => m.id === savedMsg.id) ? existing : [...existing, savedMsg];
     localStorage.setItem(`${LOCAL_CHAT_KEY}_${caseId}`, JSON.stringify(next));
   } catch {
     // ignore
   }
-  return msg;
+  return savedMsg;
 }

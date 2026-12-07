@@ -54,6 +54,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   const [missedEmis, setMissedEmis] = useState(2);
   const [loanTypes, setLoanTypes] = useState('Credit Cards & Personal Loan');
   const [saving, setSaving] = useState(false);
+  const [receiptCase, setReceiptCase] = useState<DebtCase | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -99,6 +100,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
       trackEvent('case_enrolled', { debt_amount: debtAmount });
       setCases((prev) => [res.caseItem!, ...prev]);
       setSelectedCase(res.caseItem);
+      setReceiptCase(res.caseItem);
       setShowEnroll(false);
     }
   };
@@ -260,6 +262,30 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
             </p>
           </div>
         </div>
+
+        {/* Order / Case Confirmation Receipt Banner */}
+        {receiptCase && (
+          <div className="ink-card bg-[#e9f8d0] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <span className="text-[10px] font-mono-num font-bold px-2.5 py-0.5 rounded-full bg-[#141414] text-white">
+                CONFIRMATION RECEIPT
+              </span>
+              <h2 className="font-display text-lg font-extrabold text-[#141414]">
+                Case #{receiptCase.id} Enrolled Successfully!
+              </h2>
+              <p className="text-xs text-[#141414]/80">
+                Debt: ₹{receiptCase.debtAmount.toLocaleString('en-IN')} · Est. OTS Target: ₹{receiptCase.otsTarget.toLocaleString('en-IN')} · Recorded at {new Date(receiptCase.updatedAt).toLocaleString()}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReceiptCase(null)}
+              className="btn-3d-light px-4 py-2 text-xs cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Enroll / Save User Debt Details Form */}
         {showEnroll && (

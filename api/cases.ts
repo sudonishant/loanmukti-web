@@ -97,6 +97,13 @@ const DEFAULT_CASES: DebtCase[] = [
 ];
 
 let memoryCases: DebtCase[] = [...DEFAULT_CASES];
+const memoryMessages: Record<string, Array<{
+  id: string;
+  sender: 'user' | 'counselor';
+  senderName: string;
+  text: string;
+  createdAt: string;
+}>> = {};
 
 async function loadCases(): Promise<DebtCase[]> {
   const kvUrl = process.env.KV_REST_API_URL;
@@ -163,6 +170,90 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url || '/', 'http://localhost');
+  const action = url.searchParams.get('action') || '';
+
+  if (action === 'messages') {
+    const caseId = url.searchParams.get('caseId')?.trim() || '';
+    if (!caseId) {
+      return sendJson(res, 400, { ok: false, error: 'caseId is required.' });
+    }
+    const kvUrl = process.env.KV_REST_API_URL;
+    const kvToken = process.env.KV_REST_API_TOKEN;
+    const kvKey = `loanmukti_chat_${caseId}`;
+
+    if (req.method === 'GET') {
+      if (kvUrl && kvToken) {
+        try {
+          const r = await fetch(`${kvUrl}/get/${kvKey}`, {
+            headers: { Authorization: `Bearer ${kvToken}` },
+          });
+          if (r.ok) {
+            const data = (await r.json()) as { result?: string | null };
+            if (data.result) {
+              return sendJson(res, 200, { ok: true, messages: JSON.parse(data.result) });
+            }
+          }
+        } catch {
+          // fallback
+        }
+      }
+      const list = memoryMessages[caseId] || [
+        {
+          id: 'welcome-msg',
+          sender: 'counselor' as const,
+          senderName: 'LoanMukti Legal Desk',
+          text: 'Welcome to your encrypted case room. Share any recovery call details, demand notices, or settlement questions here.',
+          createdAt: new Date().toISOString(),
+        },
+      ];
+      return sendJson(res, 200, { ok: true, messages: list });
+    }
+
+    if (req.method === 'POST') {
+      const body = await readBody(req);
+      const text = String(body.text || '').trim().slice(0, 2000);
+      const senderName = String(body.senderName || 'Borrower').trim().slice(0, 60);
+      if (!text) {
+        return sendJson(res, 400, { ok: false, error: 'Message text is required.' });
+      }
+      const msg = {
+        id: `msg-${Date.now()}`,
+        sender: 'user' as const,
+        senderName,
+        text,
+        createdAt: new Date().toISOString(),
+      };
+      const existing = memoryMessages[caseId] || [
+        {
+          id: 'welcome-msg',
+          sender: 'counselor' as const,
+          senderName: 'LoanMukti Legal Desk',
+          text: 'Welcome to your encrypted case room. Share any recovery call details, demand notices, or settlement questions here.',
+          createdAt: new Date().toISOString(),
+        },
+      ];
+      const next = [...existing, msg];
+      memoryMessages[caseId] = next;
+
+      if (kvUrl && kvToken) {
+        try {
+          await fetch(`${kvUrl}/set/${kvKey}`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${kvToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(JSON.stringify(next)),
+          });
+        } catch {
+          // fallback kept in memory
+        }
+      }
+      return sendJson(res, 201, { ok: true, message: msg });
+    }
+    return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+  }
+
   const cases = await loadCases();
 
   if (req.method === 'GET') {

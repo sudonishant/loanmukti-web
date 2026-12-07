@@ -25,17 +25,25 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
   const navigate = useNavigate();
   const tapCountRef = useRef(0);
   const lastTapRef = useRef(0);
+  const [tapHint, setTapHint] = React.useState(0);
 
-  const handleBrandTap = () => {
+  const handleBrandTap = (e: React.MouseEvent) => {
+    e.preventDefault();
     const now = Date.now();
-    if (now - lastTapRef.current > 3500) {
+    if (now - lastTapRef.current > 2500) {
       tapCountRef.current = 1;
+      if (pathname !== '/') {
+        navigate('/');
+      }
     } else {
       tapCountRef.current += 1;
     }
     lastTapRef.current = now;
+    setTapHint(tapCountRef.current >= 6 ? tapCountRef.current : 0);
+
     if (tapCountRef.current >= 10) {
       tapCountRef.current = 0;
+      setTapHint(0);
       navigate('/admin');
     }
   };
@@ -64,10 +72,10 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
       <header className="fixed top-4 inset-x-0 z-50 px-4 sm:px-6 pointer-events-none">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
           {/* Left Tilted Brand Pill with Uploaded LM Logo (10-tap triggers Admin Portal) */}
-          <Link
-            to="/"
+          <button
+            type="button"
             onClick={handleBrandTap}
-            className="pointer-events-auto ink-pill -rotate-3 hover:rotate-0 h-12 pl-2 pr-4 rounded-full inline-flex items-center gap-2 shrink-0"
+            className="pointer-events-auto ink-pill -rotate-3 hover:rotate-0 h-12 pl-2 pr-4 rounded-full inline-flex items-center gap-2 shrink-0 cursor-pointer"
           >
             <img
               src="/logo.jpg"
@@ -77,7 +85,12 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
             <span className="font-display font-extrabold text-lg tracking-tight text-[#141414]">
               LoanMukti
             </span>
-          </Link>
+            {tapHint > 0 && (
+              <span className="text-[10px] font-mono-num font-bold bg-[#1f3dff] text-white px-2 py-0.5 rounded-full">
+                {tapHint}/10
+              </span>
+            )}
+          </button>
 
           {/* Center Floating Nav Pill (PC / Tablet) */}
           <nav

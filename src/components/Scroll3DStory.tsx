@@ -29,8 +29,14 @@ function playClip(rig: LoadedRig | null, preferredNames: string[]) {
   if (rig.currentAction === targetName) return;
   const next = rig.actions[targetName];
   const prev = rig.currentAction ? rig.actions[rig.currentAction] : null;
-  if (prev) prev.fadeOut(0.3);
-  next.reset().fadeIn(0.3).play();
+  if (prev && prev !== next) {
+    prev.fadeOut(0.25);
+  }
+  next.enabled = true;
+  next.setEffectiveTimeScale(1);
+  next.setEffectiveWeight(1);
+  next.setLoop(THREE.LoopRepeat, Infinity);
+  next.reset().fadeIn(0.25).play();
   rig.currentAction = targetName;
 }
 
@@ -177,6 +183,21 @@ export const Scroll3DStory: React.FC = () => {
 
     let disposed = false;
 
+    const onAssetReady = () => {
+      if (disposed) return;
+      setLoadingCount((c) => {
+        const next = Math.max(0, c - 1);
+        if (next === 0) {
+          try {
+            renderer.compile(scene, camera);
+          } catch {
+            // ignore compile errors
+          }
+        }
+        return next;
+      });
+    };
+
     // 1. Father (100% Male Crisp Professional Shirt & Trousers — Unique Outfit #1)
     loader.load(
       '/models/father_male/The_Airline_Pilot.glb',
@@ -186,10 +207,10 @@ export const Scroll3DStory: React.FC = () => {
         playClip(father, ['block', 'talk_gestures', 'idle']);
         rigs.father = father;
         scene.add(father.root);
-        setLoadingCount((c) => Math.max(0, c - 1));
+        onAssetReady();
       },
       undefined,
-      () => !disposed && setLoadingCount((c) => Math.max(0, c - 1))
+      () => onAssetReady()
     );
 
     // 2. Son (Casual Male Shirt & Trousers — Unique Outfit #2, No Camera/Props)
@@ -198,13 +219,13 @@ export const Scroll3DStory: React.FC = () => {
       (gltf) => {
         if (disposed) return;
         const son = buildRigFromClone(gltf.scene, gltf.animations, [-6.0, 0, 0.45], 0.35, 0.62);
-        playClip(son, ['jump', 'idle']);
+        playClip(son, ['idle']);
         rigs.son = son;
         scene.add(son.root);
-        setLoadingCount((c) => Math.max(0, c - 1));
+        onAssetReady();
       },
       undefined,
-      () => !disposed && setLoadingCount((c) => Math.max(0, c - 1))
+      () => onAssetReady()
     );
 
     // 3. LoanMukti Advocate (Formal Suit & Briefcase — Unique Outfit #3)
@@ -216,10 +237,10 @@ export const Scroll3DStory: React.FC = () => {
         playClip(adv, ['talk_gestures', 'idle']);
         rigs.advocate = adv;
         scene.add(adv.root);
-        setLoadingCount((c) => Math.max(0, c - 1));
+        onAssetReady();
       },
       undefined,
-      () => !disposed && setLoadingCount((c) => Math.max(0, c - 1))
+      () => onAssetReady()
     );
 
     // 2. Two Recovery Bouncers (Single Download + Clone)
@@ -246,10 +267,10 @@ export const Scroll3DStory: React.FC = () => {
         playClip(b2, ['fight_idle', 'phone_call']);
         rigs.bouncer2 = b2;
         scene.add(b2.root);
-        setLoadingCount((c) => Math.max(0, c - 1));
+        onAssetReady();
       },
       undefined,
-      () => !disposed && setLoadingCount((c) => Math.max(0, c - 1))
+      () => onAssetReady()
     );
 
     // 3. Wife (Daughter removed as requested)
@@ -261,10 +282,10 @@ export const Scroll3DStory: React.FC = () => {
         playClip(wife, ['idle', 'talk_gestures']);
         rigs.wife = wife;
         scene.add(wife.root);
-        setLoadingCount((c) => Math.max(0, c - 1));
+        onAssetReady();
       },
       undefined,
-      () => !disposed && setLoadingCount((c) => Math.max(0, c - 1))
+      () => onAssetReady()
     );
 
     const clock = new THREE.Clock();

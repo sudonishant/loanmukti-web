@@ -141,10 +141,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           },
         });
         await transporter.sendMail({
-          from: `LoanMukti Security <${smtpUser}>`,
+          from: `LoanMukti <${smtpUser}>`,
+          replyTo: smtpUser,
           to: rawIdentifier,
-          subject: `${otp} is your LoanMukti verification OTP`,
-          text: `Namaste ${userName},\n\nYour 6-digit LoanMukti verification code is ${otp}. Valid for 5 minutes.\n\nNever share this OTP with anyone.\n\nLoanMukti · https://loanmukti.neeshant.in`,
+          subject: `LoanMukti Login Code: ${otp}`,
+          text: `Namaste ${userName},\n\nYour LoanMukti verification code is ${otp}. This code is valid for 5 minutes.\n\nIf you did not request this code, you can ignore this email.\n\nLoanMukti · https://loanmukti.neeshant.in`,
           html: `<!doctype html>
 <html>
   <body style="margin:0;padding:24px;background-color:#f5f5f3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#141414;">
@@ -152,28 +153,28 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       <tr>
         <td style="background:#1f3dff;padding:22px 26px;color:#ffffff;">
           <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;">LoanMukti</div>
-          <div style="font-size:11px;font-family:monospace;color:#aadf37;margin-top:4px;letter-spacing:0.08em;">LEGAL-TECH · RBI 2026 ALIGNED</div>
+          <div style="font-size:11px;font-family:monospace;color:#aadf37;margin-top:4px;letter-spacing:0.08em;">BORROWER PORTAL VERIFICATION</div>
         </td>
       </tr>
       <tr>
         <td style="padding:26px;">
           <p style="margin:0 0 10px;font-size:15px;font-weight:700;color:#141414;">Namaste ${userName},</p>
           <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#6b6b66;">
-            Use this 6-digit one-time password (OTP) to verify your account and access your private <strong>LoanMukti Borrower Portal</strong>:
+            Use the 6-digit verification code below to sign in to your <strong>LoanMukti Borrower Portal</strong>:
           </p>
           <div style="background:#eef1ff;border:2px solid #141414;border-radius:14px;padding:18px;text-align:center;margin:0 0 18px;">
             <div style="font-family:'Courier New',monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#1f3dff;">${otp}</div>
-            <div style="font-size:11px;font-family:monospace;color:#6b6b66;margin-top:6px;">VALID FOR 5 MINUTES</div>
+            <div style="font-size:11px;font-family:monospace;color:#6b6b66;margin-top:6px;">EXPIRES IN 5 MINUTES</div>
           </div>
-          <div style="background:#aadf37;border:1.5px solid #141414;border-radius:12px;padding:12px 14px;font-size:12px;color:#141414;line-height:1.45;">
-            <strong>Security Tip:</strong> LoanMukti will never call you to ask for this OTP. Do not share it with any recovery agent or third party.
-          </div>
+          <p style="margin:0;font-size:12px;color:#6b6b66;line-height:1.5;">
+            Keep this code confidential. If you did not request access, please ignore this email.
+          </p>
         </td>
       </tr>
       <tr>
         <td style="padding:16px 26px;background:#fafaf9;border-top:1px solid #e8e8e4;font-size:11px;color:#6b6b66;line-height:1.5;">
-          <div><strong>LoanMukti</strong> · Author &amp; Managed by Paras Kumar</div>
-          <div style="margin-top:2px;"><a href="https://loanmukti.neeshant.in" style="color:#1f3dff;text-decoration:none;">https://loanmukti.neeshant.in</a> · DPDP Act 2023 Protected</div>
+          <div><strong>LoanMukti</strong> · Managed by Paras Kumar</div>
+          <div style="margin-top:2px;"><a href="https://loanmukti.neeshant.in" style="color:#1f3dff;text-decoration:none;">loanmukti.neeshant.in</a></div>
         </td>
       </tr>
     </table>
