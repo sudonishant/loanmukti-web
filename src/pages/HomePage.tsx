@@ -16,6 +16,7 @@ import {
   Gavel,
 } from 'lucide-react';
 import { Hero3DVisual } from '../components/Hero3DVisual';
+import { BelowShieldCartoonScene } from '../components/Hero2DCartoon';
 
 const Scroll3DStory = lazy(() =>
   import('../components/Scroll3DStory').then((m) => ({ default: m.Scroll3DStory }))
@@ -248,6 +249,15 @@ export const HomePage: React.FC = () => {
             transition={{ duration: 0.45, delay: 0.08 }}
           >
             <Hero3DVisual />
+          </motion.div>
+
+          {/* Animated 2D Character Shield Demo directly below Legal Shield */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.16 }}
+          >
+            <BelowShieldCartoonScene />
           </motion.div>
 
           {/* Quick Qualification Pill Widget (Phone & PC Ergonomic) */}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ShieldCheck, CheckCircle2, AlertTriangle, Lock, Sparkles, PhoneOff } from 'lucide-react';
+import { LeftProblemCartoon2D } from './Hero2DCartoon';
 
 export const Hero3DVisual: React.FC = () => {
   const [rotate, setRotate] = useState({ x: 0, y: 0 });
@@ -23,13 +24,13 @@ export const Hero3DVisual: React.FC = () => {
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
     >
-      {/* Left Handwritten Cobalt Annotation (Desktop) */}
-      <div className="hidden lg:block absolute -left-44 top-12 w-40 text-right pointer-events-none">
+      {/* Left Handwritten Cobalt Annotation + 2D Problem/Shield Cartoon (Desktop) */}
+      <div className="hidden lg:block absolute -left-48 top-4 w-40 text-right pointer-events-none">
         <p className="font-hand text-xl text-[#1f3dff] leading-tight -rotate-6">
           100% legal &amp; confidential protection
         </p>
         <svg
-          className="w-16 h-10 ml-auto mt-1 text-[#1f3dff]"
+          className="w-14 h-9 ml-auto mt-1 text-[#1f3dff]"
           viewBox="0 0 80 50"
           fill="none"
           stroke="currentColor"
@@ -39,6 +40,9 @@ export const Hero3DVisual: React.FC = () => {
           <path d="M5 10 C 30 35, 55 38, 72 28" />
           <path d="M62 22 L73 28 L64 36" />
         </svg>
+      </div>
+      <div className="hidden lg:block absolute -left-52 top-28 z-10">
+        <LeftProblemCartoon2D protectedMode={settled} />
       </div>
 
       {/* Right Speech Bubble Pill (Desktop) */}
