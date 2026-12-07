@@ -1,12 +1,75 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, X, Send, Bot, User, ArrowRight, ShieldAlert } from 'lucide-react';
+import { Sparkles, X, Send, Bot, User, ArrowRight, ShieldAlert, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { getSavedSession } from '../lib/session';
 
 interface Message {
   id: string;
   role: 'assistant' | 'user';
   text: string;
+  createdAt?: string;
   cta?: { label: string; to: string };
+}
+
+async function fetchAiHistoryRemote(visitorKey: string) {
+  try {
+    const res = await fetch(`/api/cases?action=ai-chat&visitorKey=${encodeURIComponent(visitorKey)}`);
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+      const data = (await res.json()) as {
+        ok: boolean;
+        messages?: Array<{ id: string; role: 'user' | 'assistant'; text: string; createdAt?: string }>;
+      };
+      if (data.ok && data.messages) return data.messages;
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+async function saveAiHistoryRemote(payload: {
+  visitorKey: string;
+  userName: string;
+  identifier: string;
+  messages: Array<{ id: string; role: 'user' | 'assistant'; text: string; createdAt: string }>;
+}) {
+  try {
+    await fetch('/api/cases?action=ai-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // ignore
+  }
+}
+
+const WELCOME_MSG: Message = {
+  id: 'welcome',
+  role: 'assistant',
+  text: 'Namaste! I am the LoanMukti AI Debt Advisor. Ask me about RBI harassment rules, OTS settlement, Section 138 notices, loan apps, or CIBIL impact.',
+};
+
+const AI_LOCAL_KEY = 'lm_ai_chat_history_v1';
+const AI_VISITOR_KEY = 'lm_ai_visitor_id_v1';
+
+function getAiVisitorInfo() {
+  const session = getSavedSession();
+  let visitorId = '';
+  try {
+    visitorId = localStorage.getItem(AI_VISITOR_KEY) || '';
+    if (!visitorId) {
+      visitorId = `guest-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+      localStorage.setItem(AI_VISITOR_KEY, visitorId);
+    }
+  } catch {
+    visitorId = 'guest-session';
+  }
+  return {
+    visitorKey: session?.identifier ? `user:${session.identifier.toLowerCase()}` : visitorId,
+    userName: session?.name || 'Website Visitor',
+    identifier: session?.identifier || visitorId,
+  };
 }
 
 const QUICK_PROMPTS = [
@@ -96,15 +159,54 @@ export const AiDebtAdvisor: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text: 'Namaste! I am the LoanMukti AI Debt Advisor. Ask me about RBI harassment rules, OTS settlement, Section 138 notices, loan apps, or CIBIL impact.',
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>(() => {
+    try {
+      const raw = localStorage.getItem(AI_LOCAL_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Message[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [WELCOME_MSG];
+  });
 
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const info = getAiVisitorInfo();
+    fetchAiHistoryRemote(info.visitorKey).then((remote) => {
+      if (remote.length > 1) {
+        setMessages((prev) => {
+          const map = new Map<string, Message>();
+          prev.forEach((m) => map.set(m.id, m));
+          remote.forEach((r) => map.set(r.id, { id: r.id, role: r.role, text: r.text, createdAt: r.createdAt }));
+          return Array.from(map.values());
+        });
+      }
+    });
+  }, []);
+
+  const persistMessages = (nextMessages: Message[]) => {
+    try {
+      localStorage.setItem(AI_LOCAL_KEY, JSON.stringify(nextMessages.slice(-80)));
+    } catch {
+      // ignore
+    }
+    const info = getAiVisitorInfo();
+    void saveAiHistoryRemote({
+      visitorKey: info.visitorKey,
+      userName: info.userName,
+      identifier: info.identifier,
+      messages: nextMessages.map((m) => ({
+        id: m.id,
+        role: m.role,
+        text: m.text,
+        createdAt: m.createdAt || new Date().toISOString(),
+      })),
+    });
+  };
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -120,9 +222,12 @@ export const AiDebtAdvisor: React.FC = () => {
       id: `user-${Date.now()}`,
       role: 'user',
       text: trimmed,
+      createdAt: new Date().toISOString(),
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const withUser = [...messages, userMsg];
+    setMessages(withUser);
+    persistMessages(withUser);
     setInput('');
     setIsTyping(true);
 
@@ -152,10 +257,12 @@ export const AiDebtAdvisor: React.FC = () => {
           const data = await res.json();
           const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
           if (aiText) {
-            setMessages((prev) => [
-              ...prev,
-              { id: `ai-${Date.now()}`, role: 'assistant', text: aiText },
-            ]);
+            const nextMsgs: Message[] = [
+              ...withUser,
+              { id: `ai-${Date.now()}`, role: 'assistant', text: aiText, createdAt: new Date().toISOString() },
+            ];
+            setMessages(nextMsgs);
+            persistMessages(nextMsgs);
             setIsTyping(false);
             return;
           }
@@ -167,14 +274,17 @@ export const AiDebtAdvisor: React.FC = () => {
 
     setTimeout(() => {
       const reply = getLocalAdvisorResponse(trimmed);
-      setMessages((prev) => [
-        ...prev,
+      const nextMsgs: Message[] = [
+        ...withUser,
         {
           id: `ai-${Date.now()}`,
           role: 'assistant',
+          createdAt: new Date().toISOString(),
           ...reply,
         },
-      ]);
+      ];
+      setMessages(nextMsgs);
+      persistMessages(nextMsgs);
       setIsTyping(false);
     }, 280);
   };
@@ -210,14 +320,28 @@ export const AiDebtAdvisor: React.FC = () => {
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="p-1.5 rounded-lg text-white/85 hover:bg-white/15 transition cursor-pointer"
-              aria-label="Close AI Debt Advisor"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMessages([WELCOME_MSG]);
+                  persistMessages([WELCOME_MSG]);
+                }}
+                title="Clear Saved Chat"
+                className="p-1.5 rounded-lg text-white/80 hover:bg-white/15 transition cursor-pointer"
+                aria-label="Clear Saved Chat"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="p-1.5 rounded-lg text-white/85 hover:bg-white/15 transition cursor-pointer"
+                aria-label="Close AI Debt Advisor"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {/* Messages */}

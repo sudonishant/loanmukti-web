@@ -109,6 +109,16 @@ const RouteSeoAndAnalytics: React.FC = () => {
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(() => getSavedSession());
 
+  useEffect(() => {
+    if (!session) return;
+    const ping = () => {
+      void import('./lib/apiClient').then((m) => m.pingAccountActivity(session, true));
+    };
+    ping();
+    const id = window.setInterval(ping, 120_000);
+    return () => window.clearInterval(id);
+  }, [session]);
+
   const handleLoginSuccess = (newSession: AuthSession) => {
     saveSession(newSession);
     setSession(newSession);

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import nodemailer from 'nodemailer';
+import { dbGetJson, dbSetJson, getStorageMode } from './_db.js';
 
 const AUTH_SECRET =
   process.env.AUTH_SECRET ||
@@ -166,8 +167,25 @@ const DEFAULT_CASES: DebtCase[] = [
   },
 ];
 
-let memoryCases: DebtCase[] = [...DEFAULT_CASES];
-const memoryMessages: Record<string, CaseMessage[]> = {};
+export interface AiChatEntry {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  createdAt: string;
+}
+
+export interface AiChatSessionRecord {
+  visitorKey: string;
+  userName: string;
+  identifier: string;
+  updatedAt: string;
+  messages: AiChatEntry[];
+}
+
+const CASES_KEY = 'loanmukti_cases';
+const CHAT_IDS_KEY = 'loanmukti_chat_ids';
+const AI_CHATS_KEY = 'loanmukti_ai_chats';
+const ACCOUNTS_KEY = 'loanmukti_accounts';
 
 function defaultWelcomeMessage(): CaseMessage {
   return {
@@ -180,88 +198,22 @@ function defaultWelcomeMessage(): CaseMessage {
 }
 
 async function loadCases(): Promise<DebtCase[]> {
-  const kvUrl = process.env.KV_REST_API_URL;
-  const kvToken = process.env.KV_REST_API_TOKEN;
-  if (kvUrl && kvToken) {
-    try {
-      const r = await fetch(`${kvUrl}/get/loanmukti_cases`, {
-        headers: { Authorization: `Bearer ${kvToken}` },
-      });
-      if (r.ok) {
-        const data = (await r.json()) as { result?: string | null };
-        if (data.result) {
-          return JSON.parse(data.result) as DebtCase[];
-        }
-      }
-    } catch {
-      // fallback to memoryCases
-    }
-  }
-  return memoryCases;
+  return dbGetJson<DebtCase[]>(CASES_KEY, DEFAULT_CASES);
 }
 
 async function saveCases(cases: DebtCase[]): Promise<void> {
-  memoryCases = cases;
-  const kvUrl = process.env.KV_REST_API_URL;
-  const kvToken = process.env.KV_REST_API_TOKEN;
-  if (kvUrl && kvToken) {
-    try {
-      await fetch(`${kvUrl}/set/loanmukti_cases`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${kvToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(JSON.stringify(cases)),
-      });
-    } catch {
-      // fallback kept in memoryCases
-    }
-  }
+  await dbSetJson(CASES_KEY, cases);
 }
 
 async function loadMessages(caseId: string): Promise<CaseMessage[]> {
-  const kvUrl = process.env.KV_REST_API_URL;
-  const kvToken = process.env.KV_REST_API_TOKEN;
-  const kvKey = `loanmukti_chat_${caseId}`;
-  if (kvUrl && kvToken) {
-    try {
-      const r = await fetch(`${kvUrl}/get/${kvKey}`, {
-        headers: { Authorization: `Bearer ${kvToken}` },
-      });
-      if (r.ok) {
-        const data = (await r.json()) as { result?: string | null };
-        if (data.result) {
-          const parsed = JSON.parse(data.result) as CaseMessage[];
-          memoryMessages[caseId] = parsed;
-          return parsed;
-        }
-      }
-    } catch {
-      // fallback
-    }
-  }
-  return memoryMessages[caseId] || [defaultWelcomeMessage()];
+  return dbGetJson<CaseMessage[]>(`loanmukti_chat_${caseId}`, [defaultWelcomeMessage()]);
 }
 
 async function saveMessages(caseId: string, messages: CaseMessage[]): Promise<void> {
-  memoryMessages[caseId] = messages;
-  const kvUrl = process.env.KV_REST_API_URL;
-  const kvToken = process.env.KV_REST_API_TOKEN;
-  const kvKey = `loanmukti_chat_${caseId}`;
-  if (kvUrl && kvToken) {
-    try {
-      await fetch(`${kvUrl}/set/${kvKey}`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${kvToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(JSON.stringify(messages)),
-      });
-    } catch {
-      // fallback kept in memory
-    }
+  await dbSetJson(`loanmukti_chat_${caseId}`, messages);
+  const existingIds = await dbGetJson<string[]>(CHAT_IDS_KEY, []);
+  if (!existingIds.includes(caseId)) {
+    await dbSetJson(CHAT_IDS_KEY, [caseId, ...existingIds]);
   }
 }
 
@@ -381,6 +333,143 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const url = new URL(req.url || '/', 'http://localhost');
   const action = url.searchParams.get('action') || '';
 
+  if (action === 'all-chats') {
+    if (!verifyAdminHeader(req)) {
+      return sendJson(res, 401, { ok: false, error: 'Admin authorization required.' });
+    }
+    const allCases = await loadCases();
+    const extraChatIds = await dbGetJson<string[]>(CHAT_IDS_KEY, []);
+    const mergedIds = Array.from(new Set([...allCases.map((c) => c.id), ...extraChatIds]));
+    const threads = await Promise.all(
+      mergedIds.map(async (cid) => {
+        const msgs = await loadMessages(cid);
+        const linked = allCases.find((c) => c.id === cid);
+        return {
+          caseId: cid,
+          borrowerName: linked?.borrowerName || cid,
+          contact: linked?.contact || '',
+          status: linked?.status || 'NEW',
+          messageCount: msgs.length,
+          lastMessage: msgs[msgs.length - 1] || null,
+          messages: msgs,
+        };
+      })
+    );
+    const aiMap = await dbGetJson<Record<string, AiChatSessionRecord>>(AI_CHATS_KEY, {});
+    const aiChats = Object.values(aiMap).sort((a, b) =>
+      (b.updatedAt || '').localeCompare(a.updatedAt || '')
+    );
+    return sendJson(res, 200, {
+      ok: true,
+      storageMode: getStorageMode(),
+      threads,
+      aiChats,
+    });
+  }
+
+  if (action === 'ai-chat') {
+    if (req.method === 'GET') {
+      const visitorKey = url.searchParams.get('visitorKey')?.trim() || '';
+      const aiMap = await dbGetJson<Record<string, AiChatSessionRecord>>(AI_CHATS_KEY, {});
+      if (visitorKey) {
+        return sendJson(res, 200, {
+          ok: true,
+          session: aiMap[visitorKey] || null,
+          messages: aiMap[visitorKey]?.messages || [],
+        });
+      }
+      if (!verifyAdminHeader(req)) {
+        return sendJson(res, 401, { ok: false, error: 'Admin authorization required.' });
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        aiChats: Object.values(aiMap),
+      });
+    }
+
+    if (req.method === 'POST') {
+      const body = await readBody(req);
+      const visitorKey = String(body.visitorKey || '').trim().slice(0, 120);
+      const userName = String(body.userName || 'Visitor').trim().slice(0, 60);
+      const identifier = String(body.identifier || visitorKey).trim().slice(0, 100);
+      const rawMessages = Array.isArray(body.messages) ? body.messages : [];
+      if (!visitorKey) {
+        return sendJson(res, 400, { ok: false, error: 'visitorKey is required.' });
+      }
+      const messages: AiChatEntry[] = rawMessages
+        .slice(-100)
+        .map((m) => {
+          const item = m as Partial<AiChatEntry>;
+          return {
+            id: String(item.id || `ai-${Date.now()}`),
+            role: item.role === 'user' ? ('user' as const) : ('assistant' as const),
+            text: String(item.text || '').slice(0, 3000),
+            createdAt: String(item.createdAt || new Date().toISOString()),
+          };
+        });
+      const aiMap = await dbGetJson<Record<string, AiChatSessionRecord>>(AI_CHATS_KEY, {});
+      aiMap[visitorKey] = {
+        visitorKey,
+        userName,
+        identifier,
+        updatedAt: new Date().toISOString(),
+        messages,
+      };
+      await dbSetJson(AI_CHATS_KEY, aiMap);
+      return sendJson(res, 200, { ok: true, savedCount: messages.length });
+    }
+    return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+  }
+
+  if (action === 'export-backup') {
+    if (!verifyAdminHeader(req)) {
+      return sendJson(res, 401, { ok: false, error: 'Admin authorization required.' });
+    }
+    const allCases = await loadCases();
+    const extraChatIds = await dbGetJson<string[]>(CHAT_IDS_KEY, []);
+    const mergedIds = Array.from(new Set([...allCases.map((c) => c.id), ...extraChatIds]));
+    const chats: Record<string, CaseMessage[]> = {};
+    for (const cid of mergedIds) {
+      chats[cid] = await loadMessages(cid);
+    }
+    const accounts = await dbGetJson<unknown[]>(ACCOUNTS_KEY, []);
+    const aiChats = await dbGetJson<Record<string, AiChatSessionRecord>>(AI_CHATS_KEY, {});
+    return sendJson(res, 200, {
+      ok: true,
+      exportedAt: new Date().toISOString(),
+      storageMode: getStorageMode(),
+      cases: allCases,
+      accounts,
+      chats,
+      aiChats,
+    });
+  }
+
+  if (action === 'import-backup') {
+    if (req.method !== 'POST' || !verifyAdminHeader(req)) {
+      return sendJson(res, 401, { ok: false, error: 'Admin POST authorization required.' });
+    }
+    const body = await readBody(req);
+    if (Array.isArray(body.cases)) {
+      await saveCases(body.cases as DebtCase[]);
+    }
+    if (Array.isArray(body.accounts)) {
+      await dbSetJson(ACCOUNTS_KEY, body.accounts);
+    }
+    if (body.chats && typeof body.chats === 'object') {
+      const chatEntries = Object.entries(body.chats as Record<string, CaseMessage[]>);
+      for (const [cid, msgs] of chatEntries) {
+        if (Array.isArray(msgs)) {
+          await saveMessages(cid, msgs);
+        }
+      }
+    }
+    if (body.aiChats && typeof body.aiChats === 'object') {
+      await dbSetJson(AI_CHATS_KEY, body.aiChats);
+    }
+    return sendJson(res, 200, { ok: true, storageMode: getStorageMode() });
+  }
+
   if (action === 'messages') {
     const caseId = url.searchParams.get('caseId')?.trim() || '';
     if (!caseId) {
@@ -429,6 +518,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   if (req.method === 'GET') {
     const contact = url.searchParams.get('contact')?.trim().toLowerCase();
+    const storageMode = getStorageMode();
     if (contact) {
       const matched = cases.filter(
         (c) =>
@@ -436,9 +526,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           (c.email && c.email.toLowerCase() === contact) ||
           (c.phone && c.phone.toLowerCase() === contact)
       );
-      return sendJson(res, 200, { ok: true, cases: matched });
+      return sendJson(res, 200, { ok: true, storageMode, cases: matched });
     }
-    return sendJson(res, 200, { ok: true, cases });
+    return sendJson(res, 200, { ok: true, storageMode, cases });
   }
 
   if (req.method === 'POST') {

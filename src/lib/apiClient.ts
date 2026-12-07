@@ -62,6 +62,51 @@ export interface CaseMessage {
   createdAt: string;
 }
 
+export type StorageBackendMode =
+  | 'upstash-kv'
+  | 'firestore-admin'
+  | 'firebase-rtdb'
+  | 'supabase'
+  | 'memory-ephemeral';
+
+export interface UserAccount {
+  identifier: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  role: 'user' | 'admin';
+  provider: 'otp-api' | 'firebase-phone' | 'admin-password';
+  firstLoginAt: string;
+  lastLoginAt: string;
+  lastSeenAt: string;
+  loginCount: number;
+}
+
+export interface ChatThreadSummary {
+  caseId: string;
+  borrowerName: string;
+  contact: string;
+  status: string;
+  messageCount: number;
+  lastMessage: CaseMessage | null;
+  messages: CaseMessage[];
+}
+
+export interface AiChatEntry {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  createdAt: string;
+}
+
+export interface AiChatSessionRecord {
+  visitorKey: string;
+  userName: string;
+  identifier: string;
+  updatedAt: string;
+  messages: AiChatEntry[];
+}
+
 const LOCAL_CASES_KEY = 'lm_local_cases_v1';
 const LOCAL_CHAT_KEY = 'lm_local_chat_v1';
 
@@ -207,6 +252,7 @@ export async function verifyFirebasePhoneOtp(params: {
       provider: 'firebase-phone',
     };
     saveSession(session);
+    void pingAccountActivity(session, false);
     return { ok: true, user: session };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Incorrect or expired Phone OTP.';
@@ -342,12 +388,91 @@ export async function adminPasswordLogin(password: string): Promise<{
       provider: 'otp-api',
     };
     saveSession(session);
+    void pingAccountActivity(session, false);
     return { ok: true, user: session };
   }
   return { ok: false, error: 'Incorrect admin password.' };
 }
 
-// --- CASES PERSISTENCE (CLOUD FIRESTORE + SERVERLESS API + LOCAL FALLBACK) ---
+export async function pingAccountActivity(
+  session: AuthSession,
+  isPing = true
+): Promise<void> {
+  try {
+    await fetch('/api/auth?action=record-login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      },
+      body: JSON.stringify({
+        identifier: session.identifier,
+        name: session.name,
+        email: session.email,
+        phone: session.phone,
+        role: session.role,
+        provider: session.provider === 'firebase-phone' ? 'firebase-phone' : session.role === 'admin' ? 'admin-password' : 'otp-api',
+        isPing,
+      }),
+    });
+  } catch {
+    // non-fatal telemetry ping
+  }
+}
+
+export async function fetchAccountsList(): Promise<{
+  ok: boolean;
+  storageMode?: StorageBackendMode;
+  totalAccounts?: number;
+  activeNowCount?: number;
+  accounts?: UserAccount[];
+  error?: string;
+}> {
+  try {
+    const session = getSavedSession();
+    const res = await fetch('/api/auth?action=accounts', {
+      headers: {
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      },
+    });
+    if (res.headers.get('content-type')?.includes('application/json')) {
+      return (await res.json()) as {
+        ok: boolean;
+        storageMode?: StorageBackendMode;
+        totalAccounts?: number;
+        activeNowCount?: number;
+        accounts?: UserAccount[];
+        error?: string;
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { ok: false, accounts: [] };
+}
+
+export async function deleteAccountRecord(identifier: string): Promise<{ ok: boolean }> {
+  try {
+    const session = getSavedSession();
+    const res = await fetch(
+      `/api/auth?action=accounts&identifier=${encodeURIComponent(identifier)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        },
+      }
+    );
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+      return (await res.json()) as { ok: boolean };
+    }
+  } catch {
+    // ignore
+  }
+  return { ok: false };
+}
+
+// --- CASES PERSISTENCE (CLOUD FIRESTORE + SERVERLESS API + LOCAL MERGE) ---
 export async function fetchCases(contact?: string, ownerUid?: string): Promise<DebtCase[]> {
   if (isFirebaseConfigured && firestoreDb) {
     try {
@@ -370,8 +495,36 @@ export async function fetchCases(contact?: string, ownerUid?: string): Promise<D
     const queryStr = contact ? `?contact=${encodeURIComponent(contact)}` : '';
     const res = await fetch(`/api/cases${queryStr}`);
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
-      const data = (await res.json()) as { ok: boolean; cases?: DebtCase[] };
+      const data = (await res.json()) as {
+        ok: boolean;
+        storageMode?: StorageBackendMode;
+        cases?: DebtCase[];
+      };
       if (data.ok && data.cases) {
+        const localAll = getLocalCases();
+        if (data.storageMode === 'memory-ephemeral') {
+          const mergedMap = new Map<string, DebtCase>();
+          localAll.forEach((c) => mergedMap.set(c.id, c));
+          data.cases.forEach((c) => {
+            const existing = mergedMap.get(c.id);
+            if (!existing || (c.updatedAt || '') >= (existing.updatedAt || '')) {
+              mergedMap.set(c.id, c);
+            }
+          });
+          const merged = Array.from(mergedMap.values()).sort((a, b) =>
+            (b.updatedAt || '').localeCompare(a.updatedAt || '')
+          );
+          if (!contact) setLocalCases(merged);
+          return contact
+            ? merged.filter(
+                (c) =>
+                  c.contact.toLowerCase() === contact.toLowerCase() ||
+                  c.email?.toLowerCase() === contact.toLowerCase() ||
+                  c.phone?.toLowerCase() === contact.toLowerCase()
+              )
+            : merged;
+        }
+        if (!contact) setLocalCases(data.cases);
         return data.cases;
       }
     }
@@ -380,7 +533,14 @@ export async function fetchCases(contact?: string, ownerUid?: string): Promise<D
   }
 
   const all = getLocalCases();
-  return contact ? all.filter((c) => c.contact.toLowerCase() === contact.toLowerCase()) : all;
+  return contact
+    ? all.filter(
+        (c) =>
+          c.contact.toLowerCase() === contact.toLowerCase() ||
+          c.email?.toLowerCase() === contact.toLowerCase() ||
+          c.phone?.toLowerCase() === contact.toLowerCase()
+      )
+    : all;
 }
 
 export async function createCaseRequest(input: {
@@ -463,7 +623,12 @@ export async function createCaseRequest(input: {
         error?: string;
       };
       if (apiRes.ok) {
-        return apiRes.caseItem ? apiRes : { ok: true, caseItem: newCase, emailSent: apiRes.emailSent };
+        const finalCase = apiRes.caseItem || newCase;
+        const local = getLocalCases();
+        if (!local.some((c) => c.id === finalCase.id)) {
+          setLocalCases([finalCase, ...local]);
+        }
+        return { ok: true, caseItem: finalCase, emailSent: apiRes.emailSent };
       }
     }
   } catch {
@@ -503,7 +668,12 @@ export async function updateCaseRequest(
       body: JSON.stringify(input),
     });
     if (res.headers.get('content-type')?.includes('application/json')) {
-      return (await res.json()) as { ok: boolean; caseItem?: DebtCase; error?: string };
+      const apiRes = (await res.json()) as { ok: boolean; caseItem?: DebtCase; error?: string };
+      if (apiRes.ok && apiRes.caseItem) {
+        const local = getLocalCases();
+        setLocalCases(local.map((c) => (c.id === id ? apiRes.caseItem! : c)));
+      }
+      return apiRes;
     }
   } catch {
     // Fallback to localStorage
@@ -545,17 +715,31 @@ export async function deleteCaseRequest(id: string): Promise<{ ok: boolean; erro
 
 // --- CASE COUNSELOR CHAT (BACKEND API + CLOUD FIRESTORE + LOCAL FALLBACK) ---
 export async function fetchCaseMessages(caseId: string): Promise<CaseMessage[]> {
+  let localMessages: CaseMessage[] = [];
+  try {
+    const raw = localStorage.getItem(`${LOCAL_CHAT_KEY}_${caseId}`);
+    if (raw) localMessages = JSON.parse(raw) as CaseMessage[];
+  } catch {
+    // ignore
+  }
+
   try {
     const res = await fetch(`/api/cases?action=messages&caseId=${encodeURIComponent(caseId)}`);
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
       const data = (await res.json()) as { ok: boolean; messages?: CaseMessage[] };
       if (data.ok && data.messages) {
+        const mergedMap = new Map<string, CaseMessage>();
+        localMessages.forEach((m) => mergedMap.set(m.id, m));
+        data.messages.forEach((m) => mergedMap.set(m.id, m));
+        const merged = Array.from(mergedMap.values()).sort((a, b) =>
+          (a.createdAt || '').localeCompare(b.createdAt || '')
+        );
         try {
-          localStorage.setItem(`${LOCAL_CHAT_KEY}_${caseId}`, JSON.stringify(data.messages));
+          localStorage.setItem(`${LOCAL_CHAT_KEY}_${caseId}`, JSON.stringify(merged));
         } catch {
           // ignore
         }
-        return data.messages;
+        return merged;
       }
     }
   } catch {
@@ -577,12 +761,7 @@ export async function fetchCaseMessages(caseId: string): Promise<CaseMessage[]> 
     }
   }
 
-  try {
-    const raw = localStorage.getItem(`${LOCAL_CHAT_KEY}_${caseId}`);
-    if (raw) return JSON.parse(raw) as CaseMessage[];
-  } catch {
-    // ignore
-  }
+  if (localMessages.length > 0) return localMessages;
 
   return [
     {
@@ -646,4 +825,106 @@ export async function sendCaseMessage(
     // ignore
   }
   return savedMsg;
+}
+
+export async function fetchAllChats(): Promise<{
+  ok: boolean;
+  storageMode?: StorageBackendMode;
+  threads: ChatThreadSummary[];
+  aiChats: AiChatSessionRecord[];
+}> {
+  try {
+    const session = getSavedSession();
+    const res = await fetch('/api/cases?action=all-chats', {
+      headers: {
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      },
+    });
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+      return (await res.json()) as {
+        ok: boolean;
+        storageMode?: StorageBackendMode;
+        threads: ChatThreadSummary[];
+        aiChats: AiChatSessionRecord[];
+      };
+    }
+  } catch {
+    // fallback
+  }
+  return { ok: false, threads: [], aiChats: [] };
+}
+
+export async function fetchAiChatHistory(visitorKey: string): Promise<AiChatEntry[]> {
+  try {
+    const res = await fetch(`/api/cases?action=ai-chat&visitorKey=${encodeURIComponent(visitorKey)}`);
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+      const data = (await res.json()) as { ok: boolean; messages?: AiChatEntry[] };
+      if (data.ok && data.messages && data.messages.length > 0) {
+        return data.messages;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export async function saveAiChatHistory(params: {
+  visitorKey: string;
+  userName: string;
+  identifier: string;
+  messages: AiChatEntry[];
+}): Promise<void> {
+  try {
+    await fetch('/api/cases?action=ai-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function exportBackendBackup(): Promise<Record<string, unknown> | null> {
+  try {
+    const session = getSavedSession();
+    const res = await fetch('/api/cases?action=export-backup', {
+      headers: {
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      },
+    });
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+      return (await res.json()) as Record<string, unknown>;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export async function importBackendBackup(
+  payload: Record<string, unknown>
+): Promise<{ ok: boolean; storageMode?: StorageBackendMode; error?: string }> {
+  try {
+    const session = getSavedSession();
+    const res = await fetch('/api/cases?action=import-backup', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+    if (res.headers.get('content-type')?.includes('application/json')) {
+      return (await res.json()) as {
+        ok: boolean;
+        storageMode?: StorageBackendMode;
+        error?: string;
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { ok: false, error: 'Import failed.' };
 }

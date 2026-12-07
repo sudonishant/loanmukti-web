@@ -1,6 +1,22 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import nodemailer from 'nodemailer';
+import { dbGetJson, dbSetJson, getStorageMode } from './_db.js';
+
+export interface UserAccount {
+  identifier: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  role: 'user' | 'admin';
+  provider: 'otp-api' | 'firebase-phone' | 'admin-password';
+  firstLoginAt: string;
+  lastLoginAt: string;
+  lastSeenAt: string;
+  loginCount: number;
+}
+
+const ACCOUNTS_KEY = 'loanmukti_accounts';
 
 const SECRET =
   process.env.AUTH_SECRET ||
@@ -62,14 +78,134 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
   });
 }
 
+function verifyAdminHeader(req: IncomingMessage): boolean {
+  const auth = req.headers.authorization || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [encoded, sig] = parts;
+  if (sign(encoded) !== sig) return false;
+  try {
+    const payload = JSON.parse(fromB64url(encoded)) as { role?: string; exp?: number };
+    return payload.role === 'admin' && typeof payload.exp === 'number' && Date.now() < payload.exp;
+  } catch {
+    return false;
+  }
+}
+
+async function recordAccountActivity(params: {
+  identifier: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  role: 'user' | 'admin';
+  provider: 'otp-api' | 'firebase-phone' | 'admin-password';
+  isPing?: boolean;
+}): Promise<UserAccount[]> {
+  const normalized = params.identifier.trim().toLowerCase();
+  if (!normalized) return [];
+  const now = new Date().toISOString();
+  const list = await dbGetJson<UserAccount[]>(ACCOUNTS_KEY, []);
+  const idx = list.findIndex((a) => a.identifier.toLowerCase() === normalized);
+
+  let updated: UserAccount[];
+  if (idx === -1) {
+    const entry: UserAccount = {
+      identifier: normalized,
+      name: params.name.trim().slice(0, 60) || 'Borrower',
+      ...(params.email ? { email: params.email.trim().toLowerCase() } : normalized.includes('@') ? { email: normalized } : {}),
+      ...(params.phone ? { phone: params.phone.trim() } : !normalized.includes('@') ? { phone: normalized } : {}),
+      role: params.role,
+      provider: params.provider,
+      firstLoginAt: now,
+      lastLoginAt: now,
+      lastSeenAt: now,
+      loginCount: 1,
+    };
+    updated = [entry, ...list];
+  } else {
+    const prev = list[idx];
+    const nextEntry: UserAccount = {
+      ...prev,
+      name: params.name.trim().slice(0, 60) || prev.name,
+      ...(params.email ? { email: params.email.trim().toLowerCase() } : {}),
+      ...(params.phone ? { phone: params.phone.trim() } : {}),
+      role: params.role === 'admin' ? 'admin' : prev.role,
+      provider: params.provider || prev.provider,
+      lastLoginAt: params.isPing ? prev.lastLoginAt : now,
+      lastSeenAt: now,
+      loginCount: params.isPing ? prev.loginCount : (prev.loginCount || 1) + 1,
+    };
+    updated = [nextEntry, ...list.filter((_, i) => i !== idx)];
+  }
+
+  await dbSetJson(ACCOUNTS_KEY, updated);
+  return updated;
+}
+
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  const url = new URL(req.url || '/', 'http://localhost');
+  const action = url.searchParams.get('action') || '';
+
+  if (action === 'accounts') {
+    if (!verifyAdminHeader(req)) {
+      return sendJson(res, 401, { ok: false, error: 'Admin authorization required.' });
+    }
+    if (req.method === 'GET') {
+      const accounts = await dbGetJson<UserAccount[]>(ACCOUNTS_KEY, []);
+      const cutoff = Date.now() - 15 * 60 * 1000;
+      const activeNowCount = accounts.filter((a) => Date.parse(a.lastSeenAt) >= cutoff).length;
+      return sendJson(res, 200, {
+        ok: true,
+        storageMode: getStorageMode(),
+        totalAccounts: accounts.length,
+        activeNowCount,
+        accounts,
+      });
+    }
+    if (req.method === 'DELETE') {
+      const targetId = (url.searchParams.get('identifier') || '').trim().toLowerCase();
+      if (!targetId) {
+        return sendJson(res, 400, { ok: false, error: 'identifier is required.' });
+      }
+      const accounts = await dbGetJson<UserAccount[]>(ACCOUNTS_KEY, []);
+      const next = accounts.filter((a) => a.identifier.toLowerCase() !== targetId);
+      await dbSetJson(ACCOUNTS_KEY, next);
+      return sendJson(res, 200, { ok: true });
+    }
+    return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+  }
+
   if (req.method !== 'POST') {
     return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
   }
 
-  const url = new URL(req.url || '/', 'http://localhost');
-  const action = url.searchParams.get('action') || '';
   const body = await readBody(req);
+
+  if (action === 'record-login') {
+    const identifier = String(body.identifier || '').trim().toLowerCase();
+    const name = String(body.name || 'Borrower').trim().slice(0, 60);
+    const provider =
+      body.provider === 'firebase-phone'
+        ? 'firebase-phone'
+        : body.provider === 'admin-password'
+        ? 'admin-password'
+        : 'otp-api';
+    const role: 'user' | 'admin' = verifyAdminHeader(req) && body.role === 'admin' ? 'admin' : 'user';
+    if (!identifier || identifier.length < 3) {
+      return sendJson(res, 400, { ok: false, error: 'Valid identifier required.' });
+    }
+    await recordAccountActivity({
+      identifier,
+      name,
+      email: body.email ? String(body.email) : undefined,
+      phone: body.phone ? String(body.phone) : undefined,
+      role,
+      provider,
+      isPing: Boolean(body.isPing),
+    });
+    return sendJson(res, 200, { ok: true, storageMode: getStorageMode() });
+  }
 
   if (action === 'send-otp') {
     const rawIdentifier = String(body.identifier || '').trim().toLowerCase();
@@ -314,6 +450,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const sessionEnc = b64url(JSON.stringify(sessionPayload));
     const token = `${sessionEnc}.${sign(sessionEnc)}`;
 
+    await recordAccountActivity({
+      identifier: rawIdentifier,
+      name: sessionPayload.name,
+      email: body.email ? String(body.email) : undefined,
+      phone: body.phone ? String(body.phone) : undefined,
+      role: payload.role,
+      provider: 'otp-api',
+    });
+
     return sendJson(res, 200, {
       ok: true,
       token,
@@ -340,6 +485,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     };
     const sessionEnc = b64url(JSON.stringify(sessionPayload));
     const token = `${sessionEnc}.${sign(sessionEnc)}`;
+
+    await recordAccountActivity({
+      identifier: sessionPayload.identifier,
+      name: sessionPayload.name,
+      email: sessionPayload.identifier.includes('@') ? sessionPayload.identifier : undefined,
+      role: 'admin',
+      provider: 'admin-password',
+    });
 
     return sendJson(res, 200, {
       ok: true,

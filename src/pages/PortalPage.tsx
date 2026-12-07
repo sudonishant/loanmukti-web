@@ -89,7 +89,12 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   useEffect(() => {
     if (!selectedCase) return;
     fetchCaseMessages(selectedCase.id).then(setMessages);
-  }, [selectedCase]);
+    if (activeTab !== 'chat') return;
+    const poll = window.setInterval(() => {
+      fetchCaseMessages(selectedCase.id).then(setMessages);
+    }, 12_000);
+    return () => window.clearInterval(poll);
+  }, [selectedCase, activeTab]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
