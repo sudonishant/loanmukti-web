@@ -91,17 +91,44 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const encoded = b64url(JSON.stringify(payload));
     const challengeToken = `${encoded}.${sign(encoded)}`;
 
-    // Real Email OTP (Gmail SMTP / Resend) or SMS OTP (Twilio)
+    // Real Email OTP (Resend verified domain -> SMTP -> Resend fallback) or SMS OTP (Twilio)
     let deliveredExternally = false;
     let deliveryMethod: 'email' | 'sms' | null = null;
     let smtpError = '';
+    const smtpHost = process.env.SMTP_HOST;
+    const smtpPort = Number(process.env.SMTP_PORT || 465);
     const smtpUser = process.env.SMTP_USER;
     const smtpPass = process.env.SMTP_PASS;
     const resendKey = process.env.RESEND_API_KEY;
+    const resendFrom = process.env.RESEND_FROM;
     const twilioSid = process.env.TWILIO_ACCOUNT_SID;
     const twilioToken = process.env.TWILIO_AUTH_TOKEN;
     const twilioFrom = process.env.TWILIO_PHONE_NUMBER;
     const isEmail = rawIdentifier.includes('@');
+
+    const otpPlainText = `Hi ${userName},\n\nYour LoanMukti sign-in code is: ${otp}\n\nThis code is valid for 5 minutes. Do not share it with anyone.\n\nIf you did not request this code, you can safely ignore this message.\n\nRegards,\nLoanMukti Support`;
+
+    const otpCleanHtml = `<!doctype html>
+<html>
+  <body style="margin:0;padding:20px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#141414;">
+    <div style="max-width:480px;margin:0 auto;padding:24px;border:1px solid #e5e5e5;border-radius:10px;">
+      <p style="margin:0 0 12px;font-size:15px;font-weight:700;color:#141414;">LoanMukti Account Verification</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#333333;">Hi ${userName},</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#333333;">
+        Use this 6-digit verification code to sign in to your LoanMukti account:
+      </p>
+      <div style="background:#f5f7ff;border:1px solid #d6ddf8;border-radius:8px;padding:14px 18px;text-align:center;margin:0 0 16px;">
+        <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:28px;font-weight:700;letter-spacing:4px;color:#1f3dff;">${otp}</span>
+      </div>
+      <p style="margin:0 0 12px;font-size:12px;line-height:1.5;color:#555555;">
+        Valid for 5 minutes. For your security, never share this code with anyone.
+      </p>
+      <p style="margin:0;font-size:12px;color:#777777;">
+        If you did not request this, please ignore this email.
+      </p>
+    </div>
+  </body>
+</html>`;
 
     if (!isEmail && twilioSid && twilioToken && twilioFrom) {
       try {
@@ -131,55 +158,61 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       } catch {
         deliveredExternally = false;
       }
+    } else if (isEmail && resendKey && resendFrom) {
+      try {
+        const mailRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: resendFrom,
+            to: [rawIdentifier],
+            subject: `${otp} is your LoanMukti verification code`,
+            text: otpPlainText,
+            html: otpCleanHtml,
+            headers: {
+              'X-Entity-Ref-ID': crypto.randomUUID(),
+            },
+          }),
+        });
+        deliveredExternally = mailRes.ok;
+        if (deliveredExternally) deliveryMethod = 'email';
+      } catch {
+        deliveredExternally = false;
+      }
     } else if (isEmail && smtpUser && smtpPass) {
       try {
-        const transporter = nodemailer.createTransport({
-          service: 'gmail',
-          auth: {
-            user: smtpUser,
-            pass: smtpPass.replace(/\s+/g, ''),
-          },
-        });
+        const transporter = smtpHost
+          ? nodemailer.createTransport({
+              host: smtpHost,
+              port: smtpPort,
+              secure: smtpPort === 465,
+              auth: {
+                user: smtpUser,
+                pass: smtpPass.replace(/\s+/g, ''),
+              },
+            })
+          : nodemailer.createTransport({
+              service: 'gmail',
+              auth: {
+                user: smtpUser,
+                pass: smtpPass.replace(/\s+/g, ''),
+              },
+            });
         await transporter.sendMail({
-          from: `LoanMukti <${smtpUser}>`,
+          from: `"LoanMukti Security" <${smtpUser}>`,
           replyTo: smtpUser,
           to: rawIdentifier,
-          subject: `LoanMukti Login Code: ${otp}`,
-          text: `Namaste ${userName},\n\nYour LoanMukti verification code is ${otp}. This code is valid for 5 minutes.\n\nIf you did not request this code, you can ignore this email.\n\nLoanMukti · https://loanmukti.neeshant.in`,
-          html: `<!doctype html>
-<html>
-  <body style="margin:0;padding:24px;background-color:#f5f5f3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#141414;">
-    <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border:2px solid #141414;border-radius:20px;overflow:hidden;">
-      <tr>
-        <td style="background:#1f3dff;padding:22px 26px;color:#ffffff;">
-          <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;">LoanMukti</div>
-          <div style="font-size:11px;font-family:monospace;color:#aadf37;margin-top:4px;letter-spacing:0.08em;">BORROWER PORTAL VERIFICATION</div>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:26px;">
-          <p style="margin:0 0 10px;font-size:15px;font-weight:700;color:#141414;">Namaste ${userName},</p>
-          <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#6b6b66;">
-            Use the 6-digit verification code below to sign in to your <strong>LoanMukti Borrower Portal</strong>:
-          </p>
-          <div style="background:#eef1ff;border:2px solid #141414;border-radius:14px;padding:18px;text-align:center;margin:0 0 18px;">
-            <div style="font-family:'Courier New',monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#1f3dff;">${otp}</div>
-            <div style="font-size:11px;font-family:monospace;color:#6b6b66;margin-top:6px;">EXPIRES IN 5 MINUTES</div>
-          </div>
-          <p style="margin:0;font-size:12px;color:#6b6b66;line-height:1.5;">
-            Keep this code confidential. If you did not request access, please ignore this email.
-          </p>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:16px 26px;background:#fafaf9;border-top:1px solid #e8e8e4;font-size:11px;color:#6b6b66;line-height:1.5;">
-          <div><strong>LoanMukti</strong> · Managed by Paras Kumar</div>
-          <div style="margin-top:2px;"><a href="https://loanmukti.neeshant.in" style="color:#1f3dff;text-decoration:none;">loanmukti.neeshant.in</a></div>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`,
+          subject: `${otp} is your LoanMukti verification code`,
+          text: otpPlainText,
+          html: otpCleanHtml,
+          headers: {
+            'Auto-Submitted': 'auto-generated',
+            'X-Auto-Response-Suppress': 'OOF, AutoReply',
+            'X-Entity-Ref-ID': crypto.randomUUID(),
+          },
         });
         deliveredExternally = true;
         deliveryMethod = 'email';
@@ -197,10 +230,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            from: process.env.RESEND_FROM || 'LoanMukti <onboarding@resend.dev>',
+            from: 'LoanMukti <onboarding@resend.dev>',
             to: [rawIdentifier],
-            subject: `Your LoanMukti OTP: ${otp}`,
-            text: `Your 6-digit LoanMukti verification code is ${otp}. Valid for 5 minutes.`,
+            subject: `${otp} is your LoanMukti verification code`,
+            text: otpPlainText,
+            html: otpCleanHtml,
           }),
         });
         deliveredExternally = mailRes.ok;

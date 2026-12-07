@@ -15,10 +15,14 @@ import {
   Package,
   Send,
   Shield,
+  Edit3,
+  Save,
+  RefreshCw,
 } from 'lucide-react';
 import {
   fetchCases,
   createCaseRequest,
+  updateCaseRequest,
   fetchCaseMessages,
   sendCaseMessage,
   type DebtCase,
@@ -53,8 +57,17 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   const [debtAmount, setDebtAmount] = useState(650000);
   const [missedEmis, setMissedEmis] = useState(2);
   const [loanTypes, setLoanTypes] = useState('Credit Cards & Personal Loan');
+  const [lenders, setLenders] = useState('');
+  const [monthlyIncome, setMonthlyIncome] = useState(45000);
+  const [settlementBudget, setSettlementBudget] = useState(250000);
+  const [cibilScore, setCibilScore] = useState(640);
+  const [hardshipReason, setHardshipReason] = useState('');
+  const [harassmentNotes, setHarassmentNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [receiptCase, setReceiptCase] = useState<DebtCase | null>(null);
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [userDraft, setUserDraft] = useState<Partial<DebtCase>>({});
+  const [savingDetails, setSavingDetails] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -90,10 +103,18 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
       ownerUid: session.uid,
       borrowerName: session.name,
       contact: session.phone || session.identifier,
+      email: session.email,
+      phone: session.phone,
       city: city || 'India',
       debtAmount,
       missedEmis,
       loanTypes,
+      lenders: lenders || undefined,
+      monthlyIncome,
+      settlementBudget,
+      cibilScore,
+      hardshipReason: hardshipReason || undefined,
+      harassmentNotes: harassmentNotes || undefined,
     });
     setSaving(false);
     if (res.ok && res.caseItem) {
@@ -102,6 +123,39 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
       setSelectedCase(res.caseItem);
       setReceiptCase(res.caseItem);
       setShowEnroll(false);
+    }
+  };
+
+  const startUserEdit = () => {
+    if (!selectedCase) return;
+    setUserDraft({
+      city: selectedCase.city,
+      debtAmount: selectedCase.debtAmount,
+      missedEmis: selectedCase.missedEmis,
+      loanTypes: selectedCase.loanTypes,
+      lenders: selectedCase.lenders || '',
+      monthlyIncome: selectedCase.monthlyIncome ?? 0,
+      settlementBudget: selectedCase.settlementBudget ?? 0,
+      cibilScore: selectedCase.cibilScore ?? 640,
+      hardshipReason: selectedCase.hardshipReason || '',
+      harassmentNotes: selectedCase.harassmentNotes || '',
+    });
+    setEditingDetails(true);
+  };
+
+  const handleSaveUserDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCase) return;
+    setSavingDetails(true);
+    const res = await updateCaseRequest({
+      id: selectedCase.id,
+      ...userDraft,
+    });
+    setSavingDetails(false);
+    if (res.ok && res.caseItem) {
+      setCases((prev) => prev.map((c) => (c.id === selectedCase.id ? res.caseItem! : c)));
+      setSelectedCase(res.caseItem);
+      setEditingDetails(false);
     }
   };
 
@@ -299,9 +353,9 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 {session.email ? ` · ${session.email}` : ''}). Saved in Cloud Firestore.
               </p>
             </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
               <div>
-                <label className="block text-xs font-bold mb-1">City</label>
+                <label className="block text-xs font-bold mb-1">City *</label>
                 <input
                   type="text"
                   required
@@ -312,7 +366,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">Total Unsecured Debt (₹)</label>
+                <label className="block text-xs font-bold mb-1">Total Unsecured Debt (₹) *</label>
                 <input
                   type="number"
                   min={50000}
@@ -342,13 +396,78 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
                 />
               </div>
-              <button
-                type="submit"
-                disabled={saving}
-                className="btn-3d-blue h-10 text-xs cursor-pointer disabled:opacity-50"
-              >
-                {saving ? 'Saving...' : 'Save Order to Firebase'}
-              </button>
+              <div>
+                <label className="block text-xs font-bold mb-1">Banks / Loan Apps</label>
+                <input
+                  type="text"
+                  value={lenders}
+                  onChange={(e) => setLenders(e.target.value)}
+                  placeholder="HDFC, ICICI, KreditBee..."
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Monthly Income (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  value={monthlyIncome}
+                  onChange={(e) => setMonthlyIncome(Number(e.target.value))}
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Settlement Budget (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={10000}
+                  value={settlementBudget}
+                  onChange={(e) => setSettlementBudget(Number(e.target.value))}
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Approx CIBIL Score</label>
+                <input
+                  type="number"
+                  min={300}
+                  max={900}
+                  value={cibilScore}
+                  onChange={(e) => setCibilScore(Number(e.target.value))}
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold mb-1">Financial Hardship Reason</label>
+                <input
+                  type="text"
+                  value={hardshipReason}
+                  onChange={(e) => setHardshipReason(e.target.value)}
+                  placeholder="Job loss, medical emergency, salary cut..."
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold mb-1">Recovery Harassment / Call Notes</label>
+                <input
+                  type="text"
+                  value={harassmentNotes}
+                  onChange={(e) => setHarassmentNotes(e.target.value)}
+                  placeholder="Agent numbers, abusive calls, home visit threats..."
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="btn-3d-blue px-6 h-10 text-xs cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? 'Saving...' : 'Submit & Save Case'}
+                </button>
+              </div>
             </div>
           </form>
         )}
@@ -414,11 +533,120 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               {selectedCase.counselorNote && (
                 <div className="rounded-2xl bg-[#f2f2f0] p-4 text-xs text-[#141414]">
                   <span className="font-mono-num font-bold uppercase text-[#1f3dff] block mb-1">
-                    Case Status Note
+                    Advisor Status Note
                   </span>
                   {selectedCase.counselorNote}
                 </div>
               )}
+
+              {/* Detailed Borrower & Case Info + Self-Edit */}
+              <div className="rounded-2xl border-2 border-[#141414] p-4 space-y-3 bg-[#fafaf9]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono-num text-[11px] font-bold uppercase text-[#141414]">
+                    Case Details &amp; Hardship Profile
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => (editingDetails ? setEditingDetails(false) : startUserEdit())}
+                    className="px-3 py-1 rounded-full border border-[#141414] bg-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Edit3 className="w-3 h-3" /> {editingDetails ? 'Cancel' : 'Edit My Details'}
+                  </button>
+                </div>
+
+                {editingDetails ? (
+                  <form onSubmit={handleSaveUserDetails} className="grid sm:grid-cols-2 gap-3 pt-2">
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">City</label>
+                      <input
+                        type="text"
+                        value={userDraft.city || ''}
+                        onChange={(e) => setUserDraft({ ...userDraft, city: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">Total Debt (₹)</label>
+                      <input
+                        type="number"
+                        value={userDraft.debtAmount ?? 0}
+                        onChange={(e) => setUserDraft({ ...userDraft, debtAmount: Number(e.target.value) })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs font-mono-num bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">Missed EMIs</label>
+                      <input
+                        type="number"
+                        value={userDraft.missedEmis ?? 0}
+                        onChange={(e) => setUserDraft({ ...userDraft, missedEmis: Number(e.target.value) })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs font-mono-num bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">Settlement Budget (₹)</label>
+                      <input
+                        type="number"
+                        value={userDraft.settlementBudget ?? 0}
+                        onChange={(e) => setUserDraft({ ...userDraft, settlementBudget: Number(e.target.value) })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs font-mono-num bg-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold mb-1">Banks / Loan Apps</label>
+                      <input
+                        type="text"
+                        value={userDraft.lenders || ''}
+                        onChange={(e) => setUserDraft({ ...userDraft, lenders: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs bg-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold mb-1">Hardship Reason</label>
+                      <input
+                        type="text"
+                        value={userDraft.hardshipReason || ''}
+                        onChange={(e) => setUserDraft({ ...userDraft, hardshipReason: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs bg-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold mb-1">Harassment / Recovery Call Log</label>
+                      <input
+                        type="text"
+                        value={userDraft.harassmentNotes || ''}
+                        onChange={(e) => setUserDraft({ ...userDraft, harassmentNotes: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs bg-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={savingDetails}
+                        className="btn-3d-blue px-4 py-2 text-xs cursor-pointer"
+                      >
+                        <Save className="w-3.5 h-3.5" /> {savingDetails ? 'Saving...' : 'Save My Details'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                    <div><span className="text-[#6b6b66]">Lenders:</span> <strong>{selectedCase.lenders || 'Not added yet'}</strong></div>
+                    <div><span className="text-[#6b6b66]">Assigned Advisor:</span> <strong>{selectedCase.assignedCounselor || 'Paras Kumar'}</strong></div>
+                    <div><span className="text-[#6b6b66]">Monthly Income:</span> <strong className="font-mono-num">{selectedCase.monthlyIncome ? `₹${selectedCase.monthlyIncome.toLocaleString('en-IN')}` : '—'}</strong></div>
+                    <div><span className="text-[#6b6b66]">Settlement Budget:</span> <strong className="font-mono-num">{selectedCase.settlementBudget ? `₹${selectedCase.settlementBudget.toLocaleString('en-IN')}` : '—'}</strong></div>
+                    <div><span className="text-[#6b6b66]">CIBIL Score:</span> <strong className="font-mono-num">{selectedCase.cibilScore || '—'}</strong></div>
+                    <div><span className="text-[#6b6b66]">RBI Ticket:</span> <strong className="font-mono-num text-[#1f3dff]">{selectedCase.rbiTicketId || 'Pending'}</strong></div>
+                    <div className="sm:col-span-2"><span className="text-[#6b6b66]">Hardship:</span> <strong>{selectedCase.hardshipReason || '—'}</strong></div>
+                    {selectedCase.nextActionTitle && (
+                      <div className="sm:col-span-2 bg-[#eef1ff] rounded-xl px-3 py-2 text-[#1f3dff]">
+                        <strong>Next Milestone:</strong> {selectedCase.nextActionTitle}
+                        {selectedCase.nextActionDate ? ` · Due ${selectedCase.nextActionDate}` : ''}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Savings Vault & Document Locker */}
@@ -529,18 +757,29 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
           </div>
         ) : activeTab === 'chat' ? (
           <div className="ink-card p-6 sm:p-8 flex flex-col h-[480px]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#e8e8e4]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#e8e8e4]">
               <div>
                 <h2 className="font-display text-xl font-extrabold text-[#141414]">
                   Counselor Chat {selectedCase ? `· #${selectedCase.id}` : ''}
                 </h2>
                 <p className="text-xs text-[#6b6b66]">
-                  Encrypted case communication synced with Firebase
+                  Live two-way chat with your LoanMukti Advisor ({selectedCase?.assignedCounselor || 'Paras Kumar'})
                 </p>
               </div>
-              <span className="text-[11px] font-mono-num font-bold px-3 py-1 rounded-full bg-[#AADF37] border border-[#141414]">
-                DPDP PROTECTED
-              </span>
+              <div className="flex items-center gap-2">
+                {selectedCase && (
+                  <button
+                    type="button"
+                    onClick={() => fetchCaseMessages(selectedCase.id).then(setMessages)}
+                    className="px-3 py-1 rounded-full border border-[#141414] bg-[#fafaf9] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" /> Sync
+                  </button>
+                )}
+                <span className="text-[11px] font-mono-num font-bold px-3 py-1 rounded-full bg-[#AADF37] border border-[#141414]">
+                  DPDP PROTECTED
+                </span>
+              </div>
             </div>
 
             {!selectedCase ? (

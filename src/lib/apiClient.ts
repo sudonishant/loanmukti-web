@@ -28,10 +28,23 @@ export interface DebtCase {
   ownerUid?: string;
   borrowerName: string;
   contact: string;
+  email?: string;
+  phone?: string;
   city: string;
   debtAmount: number;
   missedEmis: number;
   loanTypes: string;
+  lenders?: string;
+  monthlyIncome?: number;
+  settlementBudget?: number;
+  cibilScore?: number;
+  hardshipReason?: string;
+  harassmentNotes?: string;
+  rbiTicketId?: string;
+  assignedCounselor?: string;
+  nextActionDate?: string;
+  nextActionTitle?: string;
+  documentsStatus?: string;
   stageIndex: number;
   status: 'NEW' | 'SHIELD_ACTIVE' | 'OTS_NEGOTIATING' | 'CLOSED';
   priority: 'HOT' | 'WARM';
@@ -374,26 +387,54 @@ export async function createCaseRequest(input: {
   ownerUid?: string;
   borrowerName: string;
   contact: string;
+  email?: string;
+  phone?: string;
   city: string;
   debtAmount: number;
   missedEmis: number;
   loanTypes: string;
-}): Promise<{ ok: boolean; caseItem?: DebtCase; error?: string }> {
+  lenders?: string;
+  monthlyIncome?: number;
+  settlementBudget?: number;
+  cibilScore?: number;
+  hardshipReason?: string;
+  harassmentNotes?: string;
+  rbiTicketId?: string;
+  assignedCounselor?: string;
+  nextActionDate?: string;
+  nextActionTitle?: string;
+  documentsStatus?: string;
+  otsTarget?: number;
+  counselorNote?: string;
+}): Promise<{ ok: boolean; caseItem?: DebtCase; emailSent?: boolean; error?: string }> {
   const newCase: DebtCase = {
     id: `LM-${Math.floor(9050 + Math.random() * 900)}`,
     ...(input.ownerUid ? { ownerUid: input.ownerUid } : {}),
     borrowerName: input.borrowerName,
     contact: input.contact,
+    ...(input.email ? { email: input.email } : {}),
+    ...(input.phone ? { phone: input.phone } : {}),
     city: input.city || 'India',
     debtAmount: input.debtAmount,
     missedEmis: input.missedEmis,
     loanTypes: input.loanTypes,
+    ...(input.lenders ? { lenders: input.lenders } : {}),
+    ...(input.monthlyIncome !== undefined ? { monthlyIncome: input.monthlyIncome } : {}),
+    ...(input.settlementBudget !== undefined ? { settlementBudget: input.settlementBudget } : {}),
+    ...(input.cibilScore !== undefined ? { cibilScore: input.cibilScore } : {}),
+    ...(input.hardshipReason ? { hardshipReason: input.hardshipReason } : {}),
+    ...(input.harassmentNotes ? { harassmentNotes: input.harassmentNotes } : {}),
+    ...(input.rbiTicketId ? { rbiTicketId: input.rbiTicketId } : {}),
+    assignedCounselor: input.assignedCounselor || 'Paras Kumar (Senior Advisor)',
+    ...(input.nextActionDate ? { nextActionDate: input.nextActionDate } : {}),
+    ...(input.nextActionTitle ? { nextActionTitle: input.nextActionTitle } : {}),
+    documentsStatus: input.documentsStatus || 'Pending Document Audit',
     stageIndex: 0,
     status: 'NEW',
     priority: input.missedEmis >= 2 || input.debtAmount >= 500000 ? 'HOT' : 'WARM',
-    otsTarget: Math.round(input.debtAmount * 0.48),
+    otsTarget: input.otsTarget ?? Math.round(input.debtAmount * 0.48),
     savedSoFar: 0,
-    counselorNote: 'New case enrolled via portal. Initial review queued.',
+    counselorNote: input.counselorNote || 'New case enrolled via portal. Initial review queued.',
     updatedAt: new Date().toISOString(),
   };
 
@@ -415,9 +456,14 @@ export async function createCaseRequest(input: {
       body: JSON.stringify(input),
     });
     if (res.headers.get('content-type')?.includes('application/json')) {
-      const apiRes = (await res.json()) as { ok: boolean; caseItem?: DebtCase; error?: string };
+      const apiRes = (await res.json()) as {
+        ok: boolean;
+        caseItem?: DebtCase;
+        emailSent?: boolean;
+        error?: string;
+      };
       if (apiRes.ok) {
-        return isFirebaseConfigured ? { ok: true, caseItem: newCase } : apiRes;
+        return apiRes.caseItem ? apiRes : { ok: true, caseItem: newCase, emailSent: apiRes.emailSent };
       }
     }
   } catch {
@@ -429,22 +475,16 @@ export async function createCaseRequest(input: {
   return { ok: true, caseItem: newCase };
 }
 
-export async function updateCaseRequest(input: {
-  id: string;
-  stageIndex?: number;
-  status?: DebtCase['status'];
-  savedSoFar?: number;
-  counselorNote?: string;
-}): Promise<{ ok: boolean; caseItem?: DebtCase; error?: string }> {
+export async function updateCaseRequest(
+  input: { id: string } & Partial<Omit<DebtCase, 'id' | 'updatedAt'>>
+): Promise<{ ok: boolean; caseItem?: DebtCase; error?: string }> {
   const updatedAt = new Date().toISOString();
+  const { id, ...fields } = input;
 
   if (isFirebaseConfigured && firestoreDb) {
     try {
-      await updateDoc(doc(firestoreDb, 'cases', input.id), {
-        ...(input.stageIndex !== undefined ? { stageIndex: input.stageIndex } : {}),
-        ...(input.status !== undefined ? { status: input.status } : {}),
-        ...(input.savedSoFar !== undefined ? { savedSoFar: input.savedSoFar } : {}),
-        ...(input.counselorNote !== undefined ? { counselorNote: input.counselorNote } : {}),
+      await updateDoc(doc(firestoreDb, 'cases', id), {
+        ...fields,
         updatedAt,
       });
     } catch {
@@ -470,17 +510,37 @@ export async function updateCaseRequest(input: {
   }
 
   const all = getLocalCases();
-  const idx = all.findIndex((c) => c.id === input.id);
+  const idx = all.findIndex((c) => c.id === id);
   if (idx === -1) return { ok: false, error: 'Case not found.' };
 
   const updatedCase: DebtCase = {
     ...all[idx],
-    ...input,
+    ...fields,
     updatedAt,
   };
   all[idx] = updatedCase;
   setLocalCases(all);
   return { ok: true, caseItem: updatedCase };
+}
+
+export async function deleteCaseRequest(id: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const session = getSavedSession();
+    const res = await fetch(`/api/cases?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: {
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      },
+    });
+    if (res.headers.get('content-type')?.includes('application/json')) {
+      return (await res.json()) as { ok: boolean; error?: string };
+    }
+  } catch {
+    // Fallback to localStorage
+  }
+  const next = getLocalCases().filter((c) => c.id !== id);
+  setLocalCases(next);
+  return { ok: true };
 }
 
 // --- CASE COUNSELOR CHAT (BACKEND API + CLOUD FIRESTORE + LOCAL FALLBACK) ---
@@ -538,21 +598,26 @@ export async function fetchCaseMessages(caseId: string): Promise<CaseMessage[]> 
 export async function sendCaseMessage(
   caseId: string,
   senderName: string,
-  text: string
+  text: string,
+  sender: 'user' | 'counselor' = 'user'
 ): Promise<CaseMessage> {
   let savedMsg: CaseMessage = {
     id: `msg-${Date.now()}`,
-    sender: 'user',
+    sender,
     senderName,
     text,
     createdAt: new Date().toISOString(),
   };
 
   try {
+    const session = getSavedSession();
     const res = await fetch(`/api/cases?action=messages&caseId=${encodeURIComponent(caseId)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ senderName, text }),
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      },
+      body: JSON.stringify({ senderName, text, sender }),
     });
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
       const data = (await res.json()) as { ok: boolean; message?: CaseMessage };

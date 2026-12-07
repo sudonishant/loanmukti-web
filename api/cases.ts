@@ -1,41 +1,66 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import nodemailer from 'nodemailer';
 
 const AUTH_SECRET =
   process.env.AUTH_SECRET ||
   process.env.VITE_AUTH_SECRET ||
   'loanmukti-preview-hmac-secret-2026';
 
-function verifyAdminHeader(req: IncomingMessage): boolean {
+interface VerifiedToken {
+  identifier: string;
+  name: string;
+  role: 'user' | 'admin';
+  exp: number;
+}
+
+function verifyBearerToken(req: IncomingMessage): VerifiedToken | null {
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   const parts = token.split('.');
-  if (parts.length !== 2) return false;
+  if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
   const expectedSig = crypto
     .createHmac('sha256', AUTH_SECRET)
     .update(encoded)
     .digest('base64url');
-  if (sig !== expectedSig) return false;
+  if (sig !== expectedSig) return null;
   try {
-    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
-      role?: string;
-      exp?: number;
-    };
-    return payload.role === 'admin' && typeof payload.exp === 'number' && Date.now() < payload.exp;
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as VerifiedToken;
+    if (typeof payload.exp !== 'number' || Date.now() >= payload.exp) return null;
+    return payload;
   } catch {
-    return false;
+    return null;
   }
+}
+
+function verifyAdminHeader(req: IncomingMessage): boolean {
+  const payload = verifyBearerToken(req);
+  return payload?.role === 'admin';
 }
 
 export interface DebtCase {
   id: string;
+  ownerUid?: string;
   borrowerName: string;
   contact: string;
+  email?: string;
+  phone?: string;
   city: string;
   debtAmount: number;
   missedEmis: number;
   loanTypes: string;
+  lenders?: string;
+  monthlyIncome?: number;
+  settlementBudget?: number;
+  cibilScore?: number;
+  hardshipReason?: string;
+  harassmentNotes?: string;
+  rbiTicketId?: string;
+  assignedCounselor?: string;
+  nextActionDate?: string;
+  nextActionTitle?: string;
+  documentsStatus?: string;
   stageIndex: number;
   status: 'NEW' | 'SHIELD_ACTIVE' | 'OTS_NEGOTIATING' | 'CLOSED';
   priority: 'HOT' | 'WARM';
@@ -45,15 +70,36 @@ export interface DebtCase {
   updatedAt: string;
 }
 
+export interface CaseMessage {
+  id: string;
+  sender: 'user' | 'counselor';
+  senderName: string;
+  text: string;
+  createdAt: string;
+}
+
 const DEFAULT_CASES: DebtCase[] = [
   {
     id: 'LM-9041',
     borrowerName: 'Amit Sharma',
     contact: '+91 98201 44210',
+    phone: '+91 98201 44210',
+    email: 'amit.sharma@example.in',
     city: 'Mumbai',
     debtAmount: 850000,
     missedEmis: 3,
     loanTypes: '3 Credit Cards · 1 Personal Loan',
+    lenders: 'HDFC Bank, Axis Bank, SBI Card',
+    monthlyIncome: 62000,
+    settlementBudget: 400000,
+    cibilScore: 615,
+    hardshipReason: 'Salary reduction & medical expenses',
+    harassmentNotes: 'Third-party agency called office landline twice; call recording attached.',
+    rbiTicketId: 'RBI-CMS-2026-44109',
+    assignedCounselor: 'Paras Kumar (Senior Advisor)',
+    nextActionDate: '2026-12-10',
+    nextActionTitle: 'Review HDFC OTS counter-offer (48%)',
+    documentsStatus: 'PAN Masked · CIBIL Audited · Agreement Signed',
     stageIndex: 3,
     status: 'OTS_NEGOTIATING',
     priority: 'HOT',
@@ -66,10 +112,22 @@ const DEFAULT_CASES: DebtCase[] = [
     id: 'LM-9042',
     borrowerName: 'Priya Nair',
     contact: 'priya.nair@gmail.com',
+    email: 'priya.nair@gmail.com',
     city: 'Bengaluru',
     debtAmount: 1420000,
     missedEmis: 4,
     loanTypes: 'Personal Loan · Instant Apps',
+    lenders: 'ICICI Bank, Bajaj Finserv, KreditBee',
+    monthlyIncome: 85000,
+    settlementBudget: 650000,
+    cibilScore: 590,
+    hardshipReason: 'Layoff in tech restructuring',
+    harassmentNotes: 'Instant app agents threatened WhatsApp contacts; cyber complaint drafted.',
+    rbiTicketId: 'RBI-CMS-2026-29182',
+    assignedCounselor: 'Paras Kumar (Senior Advisor)',
+    nextActionDate: '2026-12-09',
+    nextActionTitle: 'Follow up on RBI Ombudsman Escalation',
+    documentsStatus: 'PAN Masked · Call Logs Uploaded',
     stageIndex: 2,
     status: 'SHIELD_ACTIVE',
     priority: 'HOT',
@@ -82,10 +140,22 @@ const DEFAULT_CASES: DebtCase[] = [
     id: 'LM-9043',
     borrowerName: 'Vikas Yadav',
     contact: '+91 97112 88304',
+    phone: '+91 97112 88304',
     city: 'Delhi NCR',
     debtAmount: 480000,
     missedEmis: 1,
     loanTypes: '2 Credit Cards',
+    lenders: 'Kotak Mahindra, IndusInd',
+    monthlyIncome: 48000,
+    settlementBudget: 230000,
+    cibilScore: 665,
+    hardshipReason: 'Temporary business cashflow dip',
+    harassmentNotes: 'No harassment reported yet; preventive shield active.',
+    rbiTicketId: 'Pending Filing',
+    assignedCounselor: 'LoanMukti Intake Desk',
+    nextActionDate: '2026-12-12',
+    nextActionTitle: 'Send formal hardship & restructuring notice',
+    documentsStatus: 'CIBIL PDF Audited · Agreement Signed',
     stageIndex: 1,
     status: 'NEW',
     priority: 'WARM',
@@ -97,13 +167,17 @@ const DEFAULT_CASES: DebtCase[] = [
 ];
 
 let memoryCases: DebtCase[] = [...DEFAULT_CASES];
-const memoryMessages: Record<string, Array<{
-  id: string;
-  sender: 'user' | 'counselor';
-  senderName: string;
-  text: string;
-  createdAt: string;
-}>> = {};
+const memoryMessages: Record<string, CaseMessage[]> = {};
+
+function defaultWelcomeMessage(): CaseMessage {
+  return {
+    id: 'welcome-msg',
+    sender: 'counselor',
+    senderName: 'LoanMukti Legal Desk',
+    text: 'Welcome to your encrypted case room. Share any recovery call details, demand notices, or settlement questions here.',
+    createdAt: new Date().toISOString(),
+  };
+}
 
 async function loadCases(): Promise<DebtCase[]> {
   const kvUrl = process.env.KV_REST_API_URL;
@@ -146,6 +220,141 @@ async function saveCases(cases: DebtCase[]): Promise<void> {
   }
 }
 
+async function loadMessages(caseId: string): Promise<CaseMessage[]> {
+  const kvUrl = process.env.KV_REST_API_URL;
+  const kvToken = process.env.KV_REST_API_TOKEN;
+  const kvKey = `loanmukti_chat_${caseId}`;
+  if (kvUrl && kvToken) {
+    try {
+      const r = await fetch(`${kvUrl}/get/${kvKey}`, {
+        headers: { Authorization: `Bearer ${kvToken}` },
+      });
+      if (r.ok) {
+        const data = (await r.json()) as { result?: string | null };
+        if (data.result) {
+          const parsed = JSON.parse(data.result) as CaseMessage[];
+          memoryMessages[caseId] = parsed;
+          return parsed;
+        }
+      }
+    } catch {
+      // fallback
+    }
+  }
+  return memoryMessages[caseId] || [defaultWelcomeMessage()];
+}
+
+async function saveMessages(caseId: string, messages: CaseMessage[]): Promise<void> {
+  memoryMessages[caseId] = messages;
+  const kvUrl = process.env.KV_REST_API_URL;
+  const kvToken = process.env.KV_REST_API_TOKEN;
+  const kvKey = `loanmukti_chat_${caseId}`;
+  if (kvUrl && kvToken) {
+    try {
+      await fetch(`${kvUrl}/set/${kvKey}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${kvToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(JSON.stringify(messages)),
+      });
+    } catch {
+      // fallback kept in memory
+    }
+  }
+}
+
+async function sendCaseReceiptEmail(caseItem: DebtCase): Promise<boolean> {
+  const recipient = (caseItem.email || (caseItem.contact.includes('@') ? caseItem.contact : '')).trim();
+  if (!recipient || !recipient.includes('@')) return false;
+
+  const subject = `LoanMukti Case Confirmation: #${caseItem.id}`;
+  const text = `Hi ${caseItem.borrowerName},\n\nYour debt relief case has been registered with LoanMukti.\n\nCase ID: #${caseItem.id}\nTotal Debt: INR ${caseItem.debtAmount.toLocaleString('en-IN')}\nEstimated OTS Target: INR ${caseItem.otsTarget.toLocaleString('en-IN')}\nStatus: ${caseItem.status}\n\nYou can track updates and chat with your advisor in the Borrower Portal.\n\nRegards,\nLoanMukti Team`;
+  const html = `<!doctype html>
+<html>
+  <body style="margin:0;padding:20px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#141414;">
+    <div style="max-width:500px;margin:0 auto;padding:24px;border:1px solid #e5e5e5;border-radius:10px;">
+      <p style="margin:0 0 10px;font-size:16px;font-weight:700;color:#141414;">Case Registration Confirmed</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#333333;">Hi ${caseItem.borrowerName}, your case has been registered.</p>
+      <table width="100%" cellpadding="6" cellspacing="0" style="background:#f8f9fa;border:1px solid #e5e5e5;border-radius:8px;font-size:13px;margin-bottom:16px;">
+        <tr><td style="color:#666666;">Case ID</td><td style="font-weight:700;text-align:right;">#${caseItem.id}</td></tr>
+        <tr><td style="color:#666666;">Enrolled Debt</td><td style="font-weight:700;text-align:right;">₹${caseItem.debtAmount.toLocaleString('en-IN')}</td></tr>
+        <tr><td style="color:#666666;">Estimated OTS Target</td><td style="font-weight:700;text-align:right;color:#1aa451;">₹${caseItem.otsTarget.toLocaleString('en-IN')}</td></tr>
+        <tr><td style="color:#666666;">Current Status</td><td style="font-weight:700;text-align:right;">${caseItem.status}</td></tr>
+      </table>
+      <p style="margin:0;font-size:12px;color:#555555;">
+        Sign in to your LoanMukti Borrower Portal anytime to view timeline updates and message your advisor.
+      </p>
+    </div>
+  </body>
+</html>`;
+
+  const resendKey = process.env.RESEND_API_KEY;
+  const resendFrom = process.env.RESEND_FROM;
+  const smtpHost = process.env.SMTP_HOST;
+  const smtpPort = Number(process.env.SMTP_PORT || 465);
+  const smtpUser = process.env.SMTP_USER;
+  const smtpPass = process.env.SMTP_PASS;
+
+  if (resendKey && resendFrom) {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: resendFrom,
+          to: [recipient],
+          subject,
+          text,
+          html,
+          headers: { 'X-Entity-Ref-ID': crypto.randomUUID() },
+        }),
+      });
+      return r.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  if (smtpUser && smtpPass) {
+    try {
+      const transporter = smtpHost
+        ? nodemailer.createTransport({
+            host: smtpHost,
+            port: smtpPort,
+            secure: smtpPort === 465,
+            auth: { user: smtpUser, pass: smtpPass.replace(/\s+/g, '') },
+          })
+        : nodemailer.createTransport({
+            service: 'gmail',
+            auth: { user: smtpUser, pass: smtpPass.replace(/\s+/g, '') },
+          });
+      await transporter.sendMail({
+        from: `"LoanMukti Desk" <${smtpUser}>`,
+        replyTo: smtpUser,
+        to: recipient,
+        subject,
+        text,
+        html,
+        headers: {
+          'Auto-Submitted': 'auto-generated',
+          'X-Auto-Response-Suppress': 'OOF, AutoReply',
+          'X-Entity-Ref-ID': crypto.randomUUID(),
+        },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
 function sendJson(res: ServerResponse, status: number, body: Record<string, unknown>) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
@@ -177,80 +386,42 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (!caseId) {
       return sendJson(res, 400, { ok: false, error: 'caseId is required.' });
     }
-    const kvUrl = process.env.KV_REST_API_URL;
-    const kvToken = process.env.KV_REST_API_TOKEN;
-    const kvKey = `loanmukti_chat_${caseId}`;
 
     if (req.method === 'GET') {
-      if (kvUrl && kvToken) {
-        try {
-          const r = await fetch(`${kvUrl}/get/${kvKey}`, {
-            headers: { Authorization: `Bearer ${kvToken}` },
-          });
-          if (r.ok) {
-            const data = (await r.json()) as { result?: string | null };
-            if (data.result) {
-              return sendJson(res, 200, { ok: true, messages: JSON.parse(data.result) });
-            }
-          }
-        } catch {
-          // fallback
-        }
-      }
-      const list = memoryMessages[caseId] || [
-        {
-          id: 'welcome-msg',
-          sender: 'counselor' as const,
-          senderName: 'LoanMukti Legal Desk',
-          text: 'Welcome to your encrypted case room. Share any recovery call details, demand notices, or settlement questions here.',
-          createdAt: new Date().toISOString(),
-        },
-      ];
+      const list = await loadMessages(caseId);
       return sendJson(res, 200, { ok: true, messages: list });
     }
 
     if (req.method === 'POST') {
       const body = await readBody(req);
       const text = String(body.text || '').trim().slice(0, 2000);
-      const senderName = String(body.senderName || 'Borrower').trim().slice(0, 60);
       if (!text) {
         return sendJson(res, 400, { ok: false, error: 'Message text is required.' });
       }
-      const msg = {
-        id: `msg-${Date.now()}`,
-        sender: 'user' as const,
+
+      const isAdmin = verifyAdminHeader(req);
+      const requestedCounselor = body.sender === 'counselor' || body.sender === 'admin';
+      const sender: 'user' | 'counselor' = isAdmin && requestedCounselor ? 'counselor' : 'user';
+      const senderName = String(
+        body.senderName || (sender === 'counselor' ? 'Paras Kumar (Admin)' : 'Borrower')
+      )
+        .trim()
+        .slice(0, 60);
+
+      const msg: CaseMessage = {
+        id: `msg-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        sender,
         senderName,
         text,
         createdAt: new Date().toISOString(),
       };
-      const existing = memoryMessages[caseId] || [
-        {
-          id: 'welcome-msg',
-          sender: 'counselor' as const,
-          senderName: 'LoanMukti Legal Desk',
-          text: 'Welcome to your encrypted case room. Share any recovery call details, demand notices, or settlement questions here.',
-          createdAt: new Date().toISOString(),
-        },
-      ];
-      const next = [...existing, msg];
-      memoryMessages[caseId] = next;
 
-      if (kvUrl && kvToken) {
-        try {
-          await fetch(`${kvUrl}/set/${kvKey}`, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${kvToken}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(JSON.stringify(next)),
-          });
-        } catch {
-          // fallback kept in memory
-        }
-      }
+      const existing = await loadMessages(caseId);
+      const next = [...existing, msg];
+      await saveMessages(caseId, next);
       return sendJson(res, 201, { ok: true, message: msg });
     }
+
     return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
   }
 
@@ -259,7 +430,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (req.method === 'GET') {
     const contact = url.searchParams.get('contact')?.trim().toLowerCase();
     if (contact) {
-      const matched = cases.filter((c) => c.contact.toLowerCase() === contact);
+      const matched = cases.filter(
+        (c) =>
+          c.contact.toLowerCase() === contact ||
+          (c.email && c.email.toLowerCase() === contact) ||
+          (c.phone && c.phone.toLowerCase() === contact)
+      );
       return sendJson(res, 200, { ok: true, cases: matched });
     }
     return sendJson(res, 200, { ok: true, cases });
@@ -269,41 +445,85 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const body = await readBody(req);
     const borrowerName = String(body.borrowerName || '').trim().slice(0, 60);
     const contact = String(body.contact || '').trim().slice(0, 80);
+    const email = body.email ? String(body.email).trim().slice(0, 80) : undefined;
+    const phone = body.phone ? String(body.phone).trim().slice(0, 30) : undefined;
     const city = String(body.city || 'India').trim().slice(0, 40);
     const debtAmount = Math.max(50000, Number(body.debtAmount || 500000));
     const missedEmis = Math.max(0, Number(body.missedEmis || 0));
-    const loanTypes = String(body.loanTypes || 'Unsecured Loans').trim().slice(0, 80);
+    const loanTypes = String(body.loanTypes || 'Unsecured Loans').trim().slice(0, 120);
+    const lenders = body.lenders ? String(body.lenders).trim().slice(0, 200) : undefined;
+    const monthlyIncome = body.monthlyIncome ? Math.max(0, Number(body.monthlyIncome)) : undefined;
+    const settlementBudget = body.settlementBudget
+      ? Math.max(0, Number(body.settlementBudget))
+      : undefined;
+    const cibilScore = body.cibilScore ? Math.min(900, Math.max(300, Number(body.cibilScore))) : undefined;
+    const hardshipReason = body.hardshipReason
+      ? String(body.hardshipReason).trim().slice(0, 240)
+      : undefined;
+    const harassmentNotes = body.harassmentNotes
+      ? String(body.harassmentNotes).trim().slice(0, 400)
+      : undefined;
+    const assignedCounselor = body.assignedCounselor
+      ? String(body.assignedCounselor).trim().slice(0, 80)
+      : 'Paras Kumar (Senior Advisor)';
+    const rbiTicketId = body.rbiTicketId ? String(body.rbiTicketId).trim().slice(0, 60) : undefined;
+    const nextActionDate = body.nextActionDate ? String(body.nextActionDate).trim().slice(0, 30) : undefined;
+    const nextActionTitle = body.nextActionTitle ? String(body.nextActionTitle).trim().slice(0, 140) : undefined;
+    const documentsStatus = body.documentsStatus
+      ? String(body.documentsStatus).trim().slice(0, 160)
+      : 'Pending Document Audit';
 
     if (!borrowerName || !contact) {
       return sendJson(res, 400, { ok: false, error: 'Name and contact are required.' });
     }
 
+    const otsTarget =
+      body.otsTarget !== undefined
+        ? Math.max(0, Number(body.otsTarget))
+        : Math.round(debtAmount * 0.48);
+
     const newCase: DebtCase = {
       id: `LM-${Math.floor(9050 + Math.random() * 900)}`,
+      ...(body.ownerUid ? { ownerUid: String(body.ownerUid).slice(0, 80) } : {}),
       borrowerName,
       contact,
+      ...(email ? { email } : {}),
+      ...(phone ? { phone } : {}),
       city,
       debtAmount,
       missedEmis,
       loanTypes,
+      ...(lenders ? { lenders } : {}),
+      ...(monthlyIncome !== undefined ? { monthlyIncome } : {}),
+      ...(settlementBudget !== undefined ? { settlementBudget } : {}),
+      ...(cibilScore !== undefined ? { cibilScore } : {}),
+      ...(hardshipReason ? { hardshipReason } : {}),
+      ...(harassmentNotes ? { harassmentNotes } : {}),
+      ...(rbiTicketId ? { rbiTicketId } : {}),
+      assignedCounselor,
+      ...(nextActionDate ? { nextActionDate } : {}),
+      ...(nextActionTitle ? { nextActionTitle } : {}),
+      documentsStatus,
       stageIndex: 0,
       status: 'NEW',
       priority: missedEmis >= 2 || debtAmount >= 500000 ? 'HOT' : 'WARM',
-      otsTarget: Math.round(debtAmount * 0.48),
+      otsTarget,
       savedSoFar: 0,
-      counselorNote: 'New case enrolled via portal. Initial review queued.',
+      counselorNote: body.counselorNote
+        ? String(body.counselorNote).trim().slice(0, 500)
+        : 'New case enrolled via portal. Initial review queued.',
       updatedAt: new Date().toISOString(),
     };
 
     const updated = [newCase, ...cases];
     await saveCases(updated);
-    return sendJson(res, 201, { ok: true, caseItem: newCase });
+    const emailSent = await sendCaseReceiptEmail(newCase);
+    return sendJson(res, 201, { ok: true, caseItem: newCase, emailSent });
   }
 
   if (req.method === 'PATCH') {
-    if (!verifyAdminHeader(req)) {
-      return sendJson(res, 401, { ok: false, error: 'Admin authorization required.' });
-    }
+    const isAdmin = verifyAdminHeader(req);
+    const userToken = verifyBearerToken(req);
     const body = await readBody(req);
     const id = String(body.id || '');
     const idx = cases.findIndex((c) => c.id === id);
@@ -312,25 +532,91 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     const existing = cases[idx];
+    const isOwner =
+      Boolean(userToken) &&
+      (existing.contact.toLowerCase() === userToken!.identifier.toLowerCase() ||
+        existing.email?.toLowerCase() === userToken!.identifier.toLowerCase() ||
+        existing.phone?.toLowerCase() === userToken!.identifier.toLowerCase());
+
+    if (!isAdmin && !isOwner) {
+      return sendJson(res, 401, { ok: false, error: 'Authorization required to update this case.' });
+    }
+
     const updatedCase: DebtCase = {
       ...existing,
-      stageIndex:
-        body.stageIndex !== undefined
-          ? Math.min(5, Math.max(0, Number(body.stageIndex)))
-          : existing.stageIndex,
-      status:
-        body.status === 'NEW' ||
+      // Borrower + Admin editable profile & hardship fields
+      ...(body.borrowerName !== undefined
+        ? { borrowerName: String(body.borrowerName).trim().slice(0, 60) }
+        : {}),
+      ...(body.city !== undefined ? { city: String(body.city).trim().slice(0, 40) } : {}),
+      ...(body.email !== undefined ? { email: String(body.email).trim().slice(0, 80) } : {}),
+      ...(body.phone !== undefined ? { phone: String(body.phone).trim().slice(0, 30) } : {}),
+      ...(body.debtAmount !== undefined
+        ? { debtAmount: Math.max(50000, Number(body.debtAmount)) }
+        : {}),
+      ...(body.missedEmis !== undefined
+        ? { missedEmis: Math.max(0, Number(body.missedEmis)) }
+        : {}),
+      ...(body.loanTypes !== undefined
+        ? { loanTypes: String(body.loanTypes).trim().slice(0, 120) }
+        : {}),
+      ...(body.lenders !== undefined ? { lenders: String(body.lenders).trim().slice(0, 200) } : {}),
+      ...(body.monthlyIncome !== undefined
+        ? { monthlyIncome: Math.max(0, Number(body.monthlyIncome)) }
+        : {}),
+      ...(body.settlementBudget !== undefined
+        ? { settlementBudget: Math.max(0, Number(body.settlementBudget)) }
+        : {}),
+      ...(body.cibilScore !== undefined
+        ? { cibilScore: Math.min(900, Math.max(300, Number(body.cibilScore))) }
+        : {}),
+      ...(body.hardshipReason !== undefined
+        ? { hardshipReason: String(body.hardshipReason).trim().slice(0, 240) }
+        : {}),
+      ...(body.harassmentNotes !== undefined
+        ? { harassmentNotes: String(body.harassmentNotes).trim().slice(0, 400) }
+        : {}),
+      ...(body.documentsStatus !== undefined
+        ? { documentsStatus: String(body.documentsStatus).trim().slice(0, 160) }
+        : {}),
+      // Admin-only operational fields
+      ...(isAdmin && body.contact !== undefined
+        ? { contact: String(body.contact).trim().slice(0, 80) }
+        : {}),
+      ...(isAdmin && body.priority !== undefined && (body.priority === 'HOT' || body.priority === 'WARM')
+        ? { priority: body.priority }
+        : {}),
+      ...(isAdmin && body.otsTarget !== undefined
+        ? { otsTarget: Math.max(0, Number(body.otsTarget)) }
+        : {}),
+      ...(isAdmin && body.rbiTicketId !== undefined
+        ? { rbiTicketId: String(body.rbiTicketId).trim().slice(0, 60) }
+        : {}),
+      ...(isAdmin && body.assignedCounselor !== undefined
+        ? { assignedCounselor: String(body.assignedCounselor).trim().slice(0, 80) }
+        : {}),
+      ...(isAdmin && body.nextActionDate !== undefined
+        ? { nextActionDate: String(body.nextActionDate).trim().slice(0, 30) }
+        : {}),
+      ...(isAdmin && body.nextActionTitle !== undefined
+        ? { nextActionTitle: String(body.nextActionTitle).trim().slice(0, 140) }
+        : {}),
+      ...(isAdmin && body.stageIndex !== undefined
+        ? { stageIndex: Math.min(5, Math.max(0, Number(body.stageIndex))) }
+        : {}),
+      ...(isAdmin &&
+      (body.status === 'NEW' ||
         body.status === 'SHIELD_ACTIVE' ||
         body.status === 'OTS_NEGOTIATING' ||
-        body.status === 'CLOSED'
-          ? body.status
-          : existing.status,
-      savedSoFar:
-        body.savedSoFar !== undefined ? Math.max(0, Number(body.savedSoFar)) : existing.savedSoFar,
-      counselorNote:
-        body.counselorNote !== undefined
-          ? String(body.counselorNote).slice(0, 300)
-          : existing.counselorNote,
+        body.status === 'CLOSED')
+        ? { status: body.status }
+        : {}),
+      ...(isAdmin && body.savedSoFar !== undefined
+        ? { savedSoFar: Math.max(0, Number(body.savedSoFar)) }
+        : {}),
+      ...(isAdmin && body.counselorNote !== undefined
+        ? { counselorNote: String(body.counselorNote).slice(0, 500) }
+        : {}),
       updatedAt: new Date().toISOString(),
     };
 
@@ -338,6 +624,22 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     updated[idx] = updatedCase;
     await saveCases(updated);
     return sendJson(res, 200, { ok: true, caseItem: updatedCase });
+  }
+
+  if (req.method === 'DELETE') {
+    if (!verifyAdminHeader(req)) {
+      return sendJson(res, 401, { ok: false, error: 'Admin authorization required.' });
+    }
+    const id = url.searchParams.get('id')?.trim() || '';
+    if (!id) {
+      return sendJson(res, 400, { ok: false, error: 'Case id is required.' });
+    }
+    const next = cases.filter((c) => c.id !== id);
+    if (next.length === cases.length) {
+      return sendJson(res, 404, { ok: false, error: 'Case not found.' });
+    }
+    await saveCases(next);
+    return sendJson(res, 200, { ok: true });
   }
 
   return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
