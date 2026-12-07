@@ -2,46 +2,55 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://loanmukti.neeshant.in/</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://loanmukti.neeshant.in/services</loc>
-    <changefreq>monthly</changefreq>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://loanmukti.neeshant.in/tools</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://loanmukti.neeshant.in/rights</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://loanmukti.neeshant.in/about</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://loanmukti.neeshant.in/contact</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://loanmukti.neeshant.in/privacy</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://loanmukti.neeshant.in/terms</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://loanmukti.neeshant.in/disclaimer</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>

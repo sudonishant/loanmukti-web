@@ -201,11 +201,19 @@ export const HomePage: React.FC = () => {
   const faqs = [
     {
       q: 'Kya LoanMukti loan deta hai?',
-      a: 'Nahi. LoanMukti ek debt resolution aur legal-tech consultancy hai. Hum naya loan nahi dete — hum aapko existing unsecured loans ko legally settle karne aur recovery harassment rokne mein madad karte hain.',
+      a: 'Nahi. LoanMukti ek debt resolution aur legal-tech consultancy hai. Hum naya loan nahi dete — hum aapko existing unsecured loans (credit cards, personal loans, loan apps) ko legally settle karne aur recovery harassment rokne mein madad karte hain.',
     },
     {
-      q: 'Kya loan settlement se CIBIL score par asar padta hai?',
-      a: 'Haan, One-Time Settlement (OTS) se aapka CIBIL score negatively impact hota hai aur report par "Settled" mark aata hai. Ye option un logo ke liye hai jo genuine financial hardship mein hain aur full EMI nahi bhar sakte.',
+      q: 'Recovery agent harassment ya 8 AM–7 PM rule violation par kya karein?',
+      a: 'RBI Fair Practices guidelines ke mutabik recovery agents sirf subah 8 baje se shaam 7 baje ke beech call ya visit kar sakte hain, aur dhamki, gaali, ya family/contacts ko call karna strictly illegal hai. LoanMukti Tools mein aap free RBI Ombudsman Complaint PDF generate karke escalate kar sakte hain.',
+    },
+    {
+      q: 'Kya loan settlement (OTS) se CIBIL score par asar padta hai?',
+      a: 'Haan, One-Time Settlement (OTS) se aapka CIBIL score negatively impact hota hai aur report par "Settled" mark aata hai. Ye option un borrowers ke liye hai jo genuine financial hardship mein hain aur full EMI nahi bhar sakte.',
+    },
+    {
+      q: 'Bank ya credit card me One-Time Settlement (OTS) par kitna waiver milta hai?',
+      a: 'Genuine financial hardship cases mein banks aur NBFCs aksar 35% se 55% tak principal aur accumulated late penalty waiver par written OTS Letter aur official NOC issue karte hain.',
     },
     {
       q: 'Kya mere documents aur PAN safe rahenge?',
@@ -715,6 +723,31 @@ export const HomePage: React.FC = () => {
                 )}
               </div>
             ))}
+          </div>
+
+          {/* Internal Topical Links for Borrowers & Search Crawlers */}
+          <div className="mt-10 pt-8 border-t border-[#e8e8e4] text-center space-y-3">
+            <p className="text-[11px] font-mono-num uppercase tracking-wider text-[#6b6b66] font-bold">
+              Explore LoanMukti Solutions Across India
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {[
+                { label: 'Credit Card & Personal Loan OTS', to: '/services' },
+                { label: 'RBI Ombudsman Complaint PDF', to: '/tools' },
+                { label: 'Free CIBIL PDF Analyzer', to: '/tools' },
+                { label: '8 AM–7 PM Recovery Rights', to: '/rights' },
+                { label: 'Instant Loan App Harassment Help', to: '/rights' },
+                { label: 'Grievance & WhatsApp Desk', to: '/contact' },
+              ].map((item) => (
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  className="px-3.5 py-1.5 rounded-full border border-[#e8e8e4] hover:border-[#141414] bg-[#fafaf9] text-xs font-semibold text-[#141414] transition"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       </section>

@@ -22,24 +22,24 @@ const NotFoundPage = lazy(() => import('./pages/LegalPages').then((m) => ({ defa
 
 const ROUTE_META: Record<string, { title: string; description: string; noindex?: boolean }> = {
   '/': {
-    title: 'LoanMukti — Get Relief From Harassment & Settle Debt Legally',
+    title: 'LoanMukti — Loan Settlement India, Anti-Harassment Shield & OTS Relief',
     description:
-      'RBI-aligned One-Time Settlement (OTS), recovery agent harassment shield, and free CIBIL & RBI complaint tools across India.',
+      'LoanMukti is India trusted debt resolution & anti-harassment platform. Stop recovery calls under RBI rules, settle credit cards & personal loans via OTS, and use free CIBIL & RBI tools.',
   },
   '/services': {
-    title: 'Services & Plans — LoanMukti Debt Resolution',
+    title: 'Debt Settlement & Anti-Harassment Plans India | LoanMukti Services',
     description:
-      'Transparent debt relief, anti-harassment shield, and OTS negotiation plans for personal loans, credit cards, and loan apps.',
+      'Compare LoanMukti plans for credit card settlement, personal loan OTS negotiation, instant loan app harassment protection, and RBI Ombudsman escalation across India.',
   },
   '/tools': {
-    title: 'Free Legal-Tech Tools — CIBIL Analyzer & RBI Complaint PDF | LoanMukti',
+    title: 'Free CIBIL Analyzer, OTS Calculator & RBI Complaint PDF | LoanMukti Tools',
     description:
-      'Calculate your OTS settlement savings, draft an RBI Ombudsman complaint PDF, and analyze your CIBIL report privately in your browser.',
+      'Free browser-based legal-tech tools by LoanMukti: calculate One-Time Settlement (OTS) relief, generate official RBI Ombudsman complaint PDFs, and audit CIBIL PDFs with PAN masking.',
   },
   '/rights': {
-    title: '2026 RBI Recovery Rights & Community Forum | LoanMukti',
+    title: '2026 RBI Recovery Agent Rules, 8 AM–7 PM Law & Borrower Rights | LoanMukti',
     description:
-      'Know your legal rights against recovery agent harassment (8 AM–7 PM rule, IIBF verification, RBI Ombudsman escalation).',
+      'Know your legal rights against loan recovery agent harassment in India: RBI 8 AM–7 PM calling window, IIBF certificate requirement, Section 138 guidance, and Lok Adalat settlement.',
   },
   '/privacy': {
     title: 'Privacy Policy (DPDP Act 2023) — LoanMukti',

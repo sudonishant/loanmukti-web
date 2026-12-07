@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin
+Disallow: /portal
+Disallow: /login
 
 Sitemap: https://loanmukti.neeshant.in/sitemap.xml
