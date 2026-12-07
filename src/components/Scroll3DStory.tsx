@@ -10,6 +10,10 @@ interface LoadedRig {
   currentAction: string;
 }
 
+function normalizeClipKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 function playClip(rig: LoadedRig | null, preferredNames: string[]) {
   if (!rig) return;
   const available = Object.keys(rig.actions);
@@ -17,9 +21,15 @@ function playClip(rig: LoadedRig | null, preferredNames: string[]) {
 
   let targetName = available[0];
   for (const name of preferredNames) {
-    const match = available.find((k) => k.toLowerCase().includes(name.toLowerCase()));
-    if (match) {
-      targetName = match;
+    const exact = available.find((k) => k.toLowerCase() === name.toLowerCase());
+    if (exact) {
+      targetName = exact;
+      break;
+    }
+    const normTarget = normalizeClipKey(name);
+    const fuzzy = available.find((k) => normalizeClipKey(k).includes(normTarget));
+    if (fuzzy) {
+      targetName = fuzzy;
       break;
     }
   }
@@ -27,15 +37,30 @@ function playClip(rig: LoadedRig | null, preferredNames: string[]) {
   if (rig.currentAction === targetName) return;
   const next = rig.actions[targetName];
   const prev = rig.currentAction ? rig.actions[rig.currentAction] : null;
-  if (prev && prev !== next) {
-    prev.fadeOut(0.25);
-  }
+
+  Object.values(rig.actions).forEach((action) => {
+    if (action !== prev && action !== next) {
+      action.stop();
+    }
+  });
+
   next.enabled = true;
   next.setEffectiveTimeScale(1);
   next.setEffectiveWeight(1);
   next.setLoop(THREE.LoopRepeat, Infinity);
-  next.reset().fadeIn(0.25).play();
+  next.reset().play();
+  if (prev && prev !== next) {
+    next.crossFadeFrom(prev, 0.3, true);
+  }
   rig.currentAction = targetName;
+}
+
+function setRigFrustumCulled(root: THREE.Object3D, culled: boolean) {
+  root.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      obj.frustumCulled = culled;
+    }
+  });
 }
 
 function warmUpRigTextures(renderer: THREE.WebGLRenderer, root: THREE.Object3D) {
@@ -154,11 +179,11 @@ export const Scroll3DStory: React.FC = () => {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.08;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -225,11 +250,20 @@ export const Scroll3DStory: React.FC = () => {
         if (next === 0 && !compiledAll) {
           compiledAll = true;
           try {
-            // Ensure every rig is temporarily visible during shader precompilation
+            // Force one full GPU compile + texture upload across all 6 rigs so later chapters never hitch
             Object.values(rigs).forEach((r) => {
-              if (r) r.root.visible = true;
+              if (r) {
+                r.root.visible = true;
+                setRigFrustumCulled(r.root, false);
+              }
             });
             renderer.compile(scene, camera);
+            renderer.render(scene, camera);
+            Object.values(rigs).forEach((r) => {
+              if (r) {
+                setRigFrustumCulled(r.root, true);
+              }
+            });
           } catch {
             // ignore compile errors
           }
@@ -238,48 +272,48 @@ export const Scroll3DStory: React.FC = () => {
       });
     };
 
-    // 1. Father
+    // 1. Father (Idle, Block (unarmed), Side dodge left, Talk with gestures, Handshake, Jump)
     loadCachedGLTF('/models/father_male/The_Airline_Pilot.glb')
       .then((gltf) => {
         if (disposed) return;
         const father = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 0], 0, 1.02);
-        playClip(father, ['block', 'talk_gestures', 'idle']);
+        playClip(father, ['Block (unarmed)', 'Side dodge left', 'Talk with gestures', 'Idle']);
         rigs.father = father;
         scene.add(father.root);
         onAssetReady(father.root);
       })
       .catch(() => onAssetReady());
 
-    // 2. Son
+    // 2. Son (Idle, Slouch walk, Jump, etc.)
     loadCachedGLTF('/models/borrower/The_Resort_Guest.glb')
       .then((gltf) => {
         if (disposed) return;
         const son = buildRigFromClone(gltf.scene, gltf.animations, [-6.0, 0, 0.45], 0.35, 0.62);
-        playClip(son, ['idle']);
+        playClip(son, ['Idle']);
         rigs.son = son;
         scene.add(son.root);
         onAssetReady(son.root);
       })
       .catch(() => onAssetReady());
 
-    // 3. LoanMukti Advocate
+    // 3. LoanMukti Advocate (Idle, Talk with gestures, Handshake)
     loadCachedGLTF('/models/advocate/The_Corporate_High-Flier.glb')
       .then((gltf) => {
         if (disposed) return;
         const adv = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 5.8], Math.PI, 1.0);
-        playClip(adv, ['talk_gestures', 'idle']);
+        playClip(adv, ['Talk with gestures', 'Idle']);
         rigs.advocate = adv;
         scene.add(adv.root);
         onAssetReady(adv.root);
       })
       .catch(() => onAssetReady());
 
-    // 4. Two Recovery Bouncers
+    // 4. Two Recovery Bouncers (Idle, Phone call, Fighting stance, Push, Stumble and recover, Walk)
     loadCachedGLTF('/models/agent/The_Bodyguard.glb')
       .then((gltf) => {
         if (disposed) return;
         const b1 = buildRigFromClone(gltf.scene, gltf.animations, [-1.25, 0, 0.35], 0.85, 1.03);
-        playClip(b1, ['push', 'fight_idle']);
+        playClip(b1, ['Push', 'Fighting stance']);
         rigs.bouncer1 = b1;
         scene.add(b1.root);
 
@@ -294,19 +328,19 @@ export const Scroll3DStory: React.FC = () => {
             }
           }
         });
-        playClip(b2, ['fight_idle', 'phone_call']);
+        playClip(b2, ['Fighting stance', 'Phone call']);
         rigs.bouncer2 = b2;
         scene.add(b2.root);
         onAssetReady(b1.root);
       })
       .catch(() => onAssetReady());
 
-    // 5. Wife
+    // 5. Wife (Idle, Talk with gestures, Walk)
     loadCachedGLTF('/models/wife/The_Female_Executive.glb')
       .then((gltf) => {
         if (disposed) return;
         const wife = buildRigFromClone(gltf.scene, gltf.animations, [5.8, 0, 0.1], -0.3, 0.96);
-        playClip(wife, ['idle', 'talk_gestures']);
+        playClip(wife, ['Idle', 'Talk with gestures']);
         rigs.wife = wife;
         scene.add(wife.root);
         onAssetReady(wife.root);
@@ -326,7 +360,7 @@ export const Scroll3DStory: React.FC = () => {
       currentProgressRef.current = THREE.MathUtils.lerp(
         currentProgressRef.current,
         targetProgressRef.current,
-        0.16
+        0.18
       );
       const p = currentProgressRef.current;
 
@@ -334,25 +368,25 @@ export const Scroll3DStory: React.FC = () => {
       const advocateExit = Math.max(0, Math.min(1, (p - 0.55) / 0.2));
       const familyPhase = Math.max(0, Math.min(1, (p - 0.72) / 0.24));
 
-      // Consistent Father (always visible)
+      // Consistent Father
       if (rigs.father) {
         rigs.father.mixer.update(dt);
-        if (p < 0.22) playClip(rigs.father, ['block', 'dodge_left']);
-        else if (p < 0.52) playClip(rigs.father, ['talk_gestures', 'idle']);
-        else if (p < 0.78) playClip(rigs.father, ['handshake', 'talk_gestures']);
-        else playClip(rigs.father, ['jump', 'idle']);
+        if (p < 0.22) playClip(rigs.father, ['Block (unarmed)', 'Side dodge left']);
+        else if (p < 0.52) playClip(rigs.father, ['Talk with gestures', 'Idle']);
+        else if (p < 0.78) playClip(rigs.father, ['Handshake', 'Talk with gestures']);
+        else playClip(rigs.father, ['Jump', 'Idle']);
       }
 
-      // 2 Bouncers (skip skinning once far retreated off-camera)
+      // 2 Bouncers
       const bouncersActive = shieldPhase < 0.98;
       if (rigs.bouncer1) {
         rigs.bouncer1.root.visible = bouncersActive || !compiledAll;
         if (bouncersActive) {
           rigs.bouncer1.mixer.update(dt);
           rigs.bouncer1.root.position.set(-1.25 - shieldPhase * 8.0, 0, 0.35 - shieldPhase * 3.0);
-          if (shieldPhase > 0.1 && shieldPhase < 0.45) playClip(rigs.bouncer1, ['stumble_recover', 'walk']);
-          else if (shieldPhase >= 0.45) playClip(rigs.bouncer1, ['walk', 'idle']);
-          else playClip(rigs.bouncer1, ['push', 'fight_idle']);
+          if (shieldPhase > 0.1 && shieldPhase < 0.45) playClip(rigs.bouncer1, ['Stumble and recover', 'Walk']);
+          else if (shieldPhase >= 0.45) playClip(rigs.bouncer1, ['Walk', 'Idle']);
+          else playClip(rigs.bouncer1, ['Push', 'Fighting stance']);
         }
       }
 
@@ -361,13 +395,13 @@ export const Scroll3DStory: React.FC = () => {
         if (bouncersActive) {
           rigs.bouncer2.mixer.update(dt);
           rigs.bouncer2.root.position.set(1.25 + shieldPhase * 8.0, 0, 0.35 - shieldPhase * 3.0);
-          if (shieldPhase > 0.1 && shieldPhase < 0.45) playClip(rigs.bouncer2, ['stumble_recover', 'walk']);
-          else if (shieldPhase >= 0.45) playClip(rigs.bouncer2, ['walk', 'idle']);
-          else playClip(rigs.bouncer2, ['fight_idle', 'phone_call']);
+          if (shieldPhase > 0.1 && shieldPhase < 0.45) playClip(rigs.bouncer2, ['Stumble and recover', 'Walk']);
+          else if (shieldPhase >= 0.45) playClip(rigs.bouncer2, ['Walk', 'Idle']);
+          else playClip(rigs.bouncer2, ['Fighting stance', 'Phone call']);
         }
       }
 
-      // Advocate (skip skinning when off-camera before chapter 2 or after chapter 3 exit)
+      // Advocate
       const advActive = shieldPhase > 0.02 && advocateExit < 0.98;
       if (rigs.advocate) {
         rigs.advocate.root.visible = advActive || !compiledAll;
@@ -376,18 +410,20 @@ export const Scroll3DStory: React.FC = () => {
           const advZ = THREE.MathUtils.lerp(5.8, 1.15, shieldPhase) + advocateExit * 5.0;
           const advX = advocateExit * -3.8;
           rigs.advocate.root.position.set(advX, 0, advZ);
+          if (p >= 0.52 && p < 0.78) playClip(rigs.advocate, ['Handshake', 'Talk with gestures']);
+          else playClip(rigs.advocate, ['Talk with gestures', 'Idle']);
         }
       }
 
-      // Wife & Son (skip skinning until final reunion phase)
+      // Wife & Son
       const familyActive = familyPhase > 0.01;
       if (rigs.wife) {
         rigs.wife.root.visible = familyActive || !compiledAll;
         if (familyActive) {
           rigs.wife.mixer.update(dt);
           rigs.wife.root.position.x = THREE.MathUtils.lerp(5.8, 0.95, familyPhase);
-          if (familyPhase > 0.1 && familyPhase < 0.85) playClip(rigs.wife, ['walk', 'idle']);
-          else playClip(rigs.wife, ['idle', 'talk_gestures']);
+          if (familyPhase > 0.1 && familyPhase < 0.85) playClip(rigs.wife, ['Walk', 'Idle']);
+          else playClip(rigs.wife, ['Talk with gestures', 'Idle']);
         }
       }
 
@@ -396,8 +432,9 @@ export const Scroll3DStory: React.FC = () => {
         if (familyActive) {
           rigs.son.mixer.update(dt);
           rigs.son.root.position.x = THREE.MathUtils.lerp(-6.0, -0.95, familyPhase);
-          if (familyPhase > 0.78) playClip(rigs.son, ['jump', 'idle']);
-          else playClip(rigs.son, ['idle']);
+          if (familyPhase > 0.78) playClip(rigs.son, ['Jump', 'Idle']);
+          else if (familyPhase > 0.08) playClip(rigs.son, ['Slouch walk', 'Idle']);
+          else playClip(rigs.son, ['Idle']);
         }
       }
 

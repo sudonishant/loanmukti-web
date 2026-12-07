@@ -8,10 +8,20 @@ export const STORY_3D_MODEL_URLS = [
   '/models/wife/The_Female_Executive.glb',
 ] as const;
 
-const CACHE_NAME = 'loanmukti-3d-models-v1';
+const CACHE_NAME = 'loanmukti-3d-models-v2';
+const LEGACY_CACHES = ['loanmukti-3d-models-v1'];
 const parsedCache = new Map<string, GLTF>();
 const inflightLoads = new Map<string, Promise<GLTF>>();
 const loader = new GLTFLoader();
+
+async function cleanLegacyCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  try {
+    await Promise.all(LEGACY_CACHES.map((name) => caches.delete(name)));
+  } catch {
+    // ignore
+  }
+}
 
 async function fetchModelBuffer(url: string): Promise<ArrayBuffer> {
   if (typeof caches !== 'undefined') {
@@ -69,29 +79,36 @@ export function loadCachedGLTF(url: string): Promise<GLTF> {
 let preloadedStarted = false;
 
 /**
- * Quietly downloads, caches permanently in browser CacheStorage, and pre-parses
- * all 5 3D characters during idle time so scrolling into the 3D scene has zero wait or lag.
+ * Quietly warms CacheStorage first (zero main-thread block), then parses models
+ * one-by-one during idle slices so scrolling remains completely smooth.
  */
 export function preloadAll3DModels(): void {
   if (preloadedStarted) return;
   preloadedStarted = true;
 
   const run = async () => {
+    await cleanLegacyCaches();
+    // 1. Download all buffers into persistent CacheStorage in parallel (off main thread)
+    await Promise.all(
+      STORY_3D_MODEL_URLS.map((url) => fetchModelBuffer(url).catch(() => undefined))
+    );
+    // 2. Parse into GLTF scene templates sequentially with generous idle yield
     for (const url of STORY_3D_MODEL_URLS) {
-      try {
-        await loadCachedGLTF(url);
-      } catch {
-        // continue preloading remaining models
+      if (!parsedCache.has(url)) {
+        try {
+          await loadCachedGLTF(url);
+        } catch {
+          // continue
+        }
+        await new Promise((r) => setTimeout(r, 220));
       }
-      // Yield a frame between heavy GLB parses so UI stays buttery smooth
-      await new Promise((r) => setTimeout(r, 80));
     }
   };
 
   if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
     (window as unknown as { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void })
-      .requestIdleCallback(() => void run(), { timeout: 2500 });
+      .requestIdleCallback(() => void run(), { timeout: 3000 });
   } else {
-    setTimeout(() => void run(), 1200);
+    setTimeout(() => void run(), 1400);
   }
 }
