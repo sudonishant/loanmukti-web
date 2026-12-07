@@ -3,6 +3,10 @@ export interface AuthSession {
   identifier: string;
   phone?: string;
   email?: string;
+  city?: string;
+  approxDebt?: number;
+  loanTypes?: string;
+  harassmentActive?: boolean;
   name: string;
   role: 'user' | 'admin';
   token: string;

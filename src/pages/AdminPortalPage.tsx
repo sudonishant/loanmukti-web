@@ -1217,8 +1217,24 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
                             <span className="font-mono-num text-xs font-normal text-[#6b6b66]">
                               · {acc.identifier}
                               {acc.phone && acc.phone !== acc.identifier ? ` · ${acc.phone}` : ''}
+                              {acc.city ? ` · ${acc.city}` : ''}
                             </span>
                           </p>
+                          {(acc.approxDebt || acc.loanTypes || acc.harassmentActive !== undefined) && (
+                            <p className="text-[11px] text-[#141414] flex flex-wrap gap-x-3 gap-y-1">
+                              {acc.approxDebt ? (
+                                <span>
+                                  Est. Debt: <strong className="font-mono-num text-[#1f3dff]">₹{acc.approxDebt.toLocaleString('en-IN')}</strong>
+                                </span>
+                              ) : null}
+                              {acc.loanTypes && <span>Loans: <strong>{acc.loanTypes}</strong></span>}
+                              {acc.harassmentActive !== undefined && (
+                                <span className={acc.harassmentActive ? 'text-[#e5484d] font-bold' : 'text-[#1aa451] font-bold'}>
+                                  {acc.harassmentActive ? '⚠ Harassment Active' : '✓ OTS Inquiry'}
+                                </span>
+                              )}
+                            </p>
+                          )}
                           <p className="text-[11px] font-mono-num text-[#6b6b66]">
                             Logins: <strong className="text-[#141414]">{acc.loginCount}</strong> ·
                             Cases: <strong className="text-[#1f3dff]">{userCases.length}</strong> ·
@@ -1227,19 +1243,34 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          {userCases[0] && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedInboxCaseId(userCases[0].id);
-                                setAdminTab('chats');
-                              }}
-                              className="px-3 py-1.5 rounded-full bg-[#eef1ff] border border-[#141414] text-xs font-bold text-[#1f3dff] cursor-pointer"
-                            >
-                              Open Chat ({userCases[0].id})
-                            </button>
-                          )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const targetThread =
+                                userCases[0]?.id ||
+                                `USER-${acc.identifier.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 24)}`;
+                              if (!chatThreads.some((t) => t.caseId === targetThread)) {
+                                setChatThreads((prev) => [
+                                  {
+                                    caseId: targetThread,
+                                    borrowerName: acc.name,
+                                    contact: acc.phone || acc.identifier,
+                                    status: userCases[0]?.status || 'NEW',
+                                    messageCount: 1,
+                                    lastMessage: null,
+                                    messages: [],
+                                  },
+                                  ...prev,
+                                ]);
+                              }
+                              setSelectedInboxCaseId(targetThread);
+                              setAdminTab('chats');
+                            }}
+                            className="px-3 py-1.5 rounded-full bg-[#eef1ff] border border-[#141414] text-xs font-bold text-[#1f3dff] cursor-pointer"
+                          >
+                            Open Chat ({userCases[0]?.id || 'Direct'})
+                          </button>
                           <button
                             type="button"
                             onClick={async () => {

@@ -8,6 +8,10 @@ export interface UserAccount {
   name: string;
   email?: string;
   phone?: string;
+  city?: string;
+  approxDebt?: number;
+  loanTypes?: string;
+  harassmentActive?: boolean;
   role: 'user' | 'admin';
   provider: 'otp-api' | 'firebase-phone' | 'admin-password';
   firstLoginAt: string;
@@ -96,26 +100,35 @@ function verifyAdminHeader(req: IncomingMessage): boolean {
 
 async function recordAccountActivity(params: {
   identifier: string;
-  name: string;
+  name?: string;
   email?: string;
   phone?: string;
+  city?: string;
+  approxDebt?: number;
+  loanTypes?: string;
+  harassmentActive?: boolean;
   role: 'user' | 'admin';
   provider: 'otp-api' | 'firebase-phone' | 'admin-password';
   isPing?: boolean;
-}): Promise<UserAccount[]> {
+}): Promise<UserAccount | null> {
   const normalized = params.identifier.trim().toLowerCase();
-  if (!normalized) return [];
+  if (!normalized) return null;
   const now = new Date().toISOString();
   const list = await dbGetJson<UserAccount[]>(ACCOUNTS_KEY, []);
   const idx = list.findIndex((a) => a.identifier.toLowerCase() === normalized);
 
+  let savedEntry: UserAccount;
   let updated: UserAccount[];
   if (idx === -1) {
-    const entry: UserAccount = {
+    savedEntry = {
       identifier: normalized,
-      name: params.name.trim().slice(0, 60) || 'Borrower',
+      name: (params.name || '').trim().slice(0, 60) || 'Borrower',
       ...(params.email ? { email: params.email.trim().toLowerCase() } : normalized.includes('@') ? { email: normalized } : {}),
       ...(params.phone ? { phone: params.phone.trim() } : !normalized.includes('@') ? { phone: normalized } : {}),
+      ...(params.city ? { city: params.city.trim().slice(0, 50) } : {}),
+      ...(params.approxDebt !== undefined ? { approxDebt: Number(params.approxDebt) } : {}),
+      ...(params.loanTypes ? { loanTypes: params.loanTypes.trim().slice(0, 120) } : {}),
+      ...(params.harassmentActive !== undefined ? { harassmentActive: Boolean(params.harassmentActive) } : {}),
       role: params.role,
       provider: params.provider,
       firstLoginAt: now,
@@ -123,25 +136,29 @@ async function recordAccountActivity(params: {
       lastSeenAt: now,
       loginCount: 1,
     };
-    updated = [entry, ...list];
+    updated = [savedEntry, ...list];
   } else {
     const prev = list[idx];
-    const nextEntry: UserAccount = {
+    savedEntry = {
       ...prev,
-      name: params.name.trim().slice(0, 60) || prev.name,
+      name: (params.name || '').trim().slice(0, 60) || prev.name,
       ...(params.email ? { email: params.email.trim().toLowerCase() } : {}),
       ...(params.phone ? { phone: params.phone.trim() } : {}),
+      ...(params.city ? { city: params.city.trim().slice(0, 50) } : {}),
+      ...(params.approxDebt !== undefined ? { approxDebt: Number(params.approxDebt) } : {}),
+      ...(params.loanTypes ? { loanTypes: params.loanTypes.trim().slice(0, 120) } : {}),
+      ...(params.harassmentActive !== undefined ? { harassmentActive: Boolean(params.harassmentActive) } : {}),
       role: params.role === 'admin' ? 'admin' : prev.role,
       provider: params.provider || prev.provider,
       lastLoginAt: params.isPing ? prev.lastLoginAt : now,
       lastSeenAt: now,
       loginCount: params.isPing ? prev.loginCount : (prev.loginCount || 1) + 1,
     };
-    updated = [nextEntry, ...list.filter((_, i) => i !== idx)];
+    updated = [savedEntry, ...list.filter((_, i) => i !== idx)];
   }
 
   await dbSetJson(ACCOUNTS_KEY, updated);
-  return updated;
+  return savedEntry;
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
@@ -393,11 +410,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       });
     }
 
+    const accounts = await dbGetJson<UserAccount[]>(ACCOUNTS_KEY, []);
+    const existingAccount = accounts.find(
+      (a) => a.identifier.toLowerCase() === rawIdentifier || a.email?.toLowerCase() === rawIdentifier
+    );
+
     return sendJson(res, 200, {
       ok: true,
       challengeToken,
       expiresInSec: 300,
       deliveryMode: deliveryMethod,
+      accountExists: Boolean(existingAccount),
+      knownName: existingAccount?.name,
     });
   }
 
@@ -441,9 +465,17 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return sendJson(res, 401, { ok: false, error: 'Incorrect 6-digit OTP.' });
     }
 
+    const existingAccounts = await dbGetJson<UserAccount[]>(ACCOUNTS_KEY, []);
+    const existingAcct = existingAccounts.find(
+      (a) => a.identifier.toLowerCase() === rawIdentifier || a.email?.toLowerCase() === rawIdentifier
+    );
+
     const sessionPayload: SessionPayload = {
       identifier: rawIdentifier,
-      name: name || (payload.role === 'admin' ? 'LoanMukti Admin' : rawIdentifier.split('@')[0] || 'Borrower'),
+      name:
+        name ||
+        existingAcct?.name ||
+        (payload.role === 'admin' ? 'LoanMukti Admin' : rawIdentifier.split('@')[0] || 'Borrower'),
       role: payload.role,
       exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
     };
@@ -451,11 +483,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const sessionEnc = b64url(JSON.stringify(sessionPayload));
     const token = `${sessionEnc}.${sign(sessionEnc)}`;
 
-    await recordAccountActivity({
+    const savedAcct = await recordAccountActivity({
       identifier: rawIdentifier,
       name: sessionPayload.name,
-      email: body.email ? String(body.email) : undefined,
-      phone: body.phone ? String(body.phone) : undefined,
+      email: body.email ? String(body.email) : existingAcct?.email,
+      phone: body.phone ? String(body.phone) : existingAcct?.phone,
+      city: body.city ? String(body.city) : existingAcct?.city,
+      approxDebt: body.approxDebt !== undefined ? Number(body.approxDebt) : existingAcct?.approxDebt,
+      loanTypes: body.loanTypes ? String(body.loanTypes) : existingAcct?.loanTypes,
+      harassmentActive:
+        body.harassmentActive !== undefined
+          ? Boolean(body.harassmentActive)
+          : existingAcct?.harassmentActive,
       role: payload.role,
       provider: 'otp-api',
     });
@@ -463,9 +502,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return sendJson(res, 200, {
       ok: true,
       token,
+      isNewAccount: !existingAcct,
       user: {
         identifier: sessionPayload.identifier,
-        name: sessionPayload.name,
+        name: savedAcct?.name || sessionPayload.name,
+        email: savedAcct?.email,
+        phone: savedAcct?.phone,
+        city: savedAcct?.city,
+        approxDebt: savedAcct?.approxDebt,
+        loanTypes: savedAcct?.loanTypes,
+        harassmentActive: savedAcct?.harassmentActive,
         role: sessionPayload.role,
       },
     });

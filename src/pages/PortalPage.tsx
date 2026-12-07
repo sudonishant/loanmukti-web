@@ -18,6 +18,7 @@ import {
   Edit3,
   Save,
   RefreshCw,
+  Download,
 } from 'lucide-react';
 import {
   fetchCases,
@@ -53,10 +54,10 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   const [chatInput, setChatInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [showEnroll, setShowEnroll] = useState(false);
-  const [city, setCity] = useState('');
-  const [debtAmount, setDebtAmount] = useState(650000);
-  const [missedEmis, setMissedEmis] = useState(2);
-  const [loanTypes, setLoanTypes] = useState('Credit Cards & Personal Loan');
+  const [city, setCity] = useState(session?.city || '');
+  const [debtAmount, setDebtAmount] = useState(session?.approxDebt || 650000);
+  const [missedEmis, setMissedEmis] = useState(session?.harassmentActive ? 2 : 1);
+  const [loanTypes, setLoanTypes] = useState(session?.loanTypes || 'Credit Cards & Personal Loan');
   const [lenders, setLenders] = useState('');
   const [monthlyIncome, setMonthlyIncome] = useState(45000);
   const [settlementBudget, setSettlementBudget] = useState(250000);
@@ -217,14 +218,15 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
             />
             <div>
               <span className="inline-block text-[10px] font-mono-num font-bold px-2.5 py-0.5 rounded-full bg-[#AADF37] border border-[#141414]">
-                VERIFIED VIA {session.provider === 'firebase-phone' ? 'FIREBASE PHONE OTP' : 'OTP AUTH'}
+                VERIFIED BORROWER PORTAL
               </span>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#141414] mt-1">
                 {session.name}
               </h1>
               <p className="text-xs font-mono-num text-[#6b6b66]">
-                {session.phone || session.identifier}
-                {session.email ? ` · ${session.email}` : ''}
+                {session.email || session.identifier}
+                {session.phone && session.phone !== session.identifier ? ` · ${session.phone}` : ''}
+                {session.city ? ` · ${session.city}` : ''}
               </p>
             </div>
           </div>
@@ -685,21 +687,53 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   Your Document Locker
                 </h3>
                 {[
-                  `${session.name.replace(/\s+/g, '_')}_Case_${selectedCase.id}.pdf`,
-                  'RBI_Nodal_Complaint_Template.pdf',
-                  'Written_Client_Agreement.pdf',
-                ].map((doc, i) => (
+                  {
+                    file: `${session.name.replace(/\s+/g, '_')}_Case_${selectedCase.id}.pdf`,
+                    kind: 'Case Confirmation & OTS Summary',
+                  },
+                  {
+                    file: 'RBI_Nodal_Complaint_Template.pdf',
+                    kind: 'RBI Fair Practices Escalation Draft',
+                  },
+                  {
+                    file: 'Written_Client_Agreement.pdf',
+                    kind: 'LoanMukti Client Representation Summary',
+                  },
+                ].map((docItem, i) => (
                   <div
                     key={i}
-                    className="flex items-center justify-between bg-[#f5f5f3] border border-[#e8e8e4] rounded-2xl px-4 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2 bg-[#f5f5f3] border border-[#e8e8e4] rounded-2xl px-4 py-2.5 text-xs"
                   >
                     <span className="flex items-center gap-2 font-medium text-[#141414] truncate">
                       <FileText className="w-4 h-4 text-[#1f3dff] shrink-0" />
-                      <span className="truncate">{doc}</span>
+                      <span className="truncate">{docItem.file}</span>
                     </span>
-                    <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#AADF37] border border-[#141414] shrink-0">
-                      READY
-                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const { jsPDF } = await import('jspdf');
+                        const pdf = new jsPDF();
+                        pdf.setFontSize(18);
+                        pdf.text('LoanMukti — Legal Debt Resolution Record', 18, 22);
+                        pdf.setFontSize(11);
+                        pdf.text(`Document: ${docItem.kind}`, 18, 34);
+                        pdf.text(`Case ID: #${selectedCase.id}`, 18, 44);
+                        pdf.text(`Borrower: ${selectedCase.borrowerName}`, 18, 52);
+                        pdf.text(`Contact: ${selectedCase.contact} ${selectedCase.email ? `(${selectedCase.email})` : ''}`, 18, 60);
+                        pdf.text(`City: ${selectedCase.city}`, 18, 68);
+                        pdf.text(`Total Enrolled Debt: INR ${selectedCase.debtAmount.toLocaleString('en-IN')}`, 18, 78);
+                        pdf.text(`Estimated OTS Target: INR ${selectedCase.otsTarget.toLocaleString('en-IN')}`, 18, 86);
+                        pdf.text(`Status: ${selectedCase.status} (${STAGE_LABELS[selectedCase.stageIndex] || STAGE_LABELS[0]})`, 18, 94);
+                        pdf.text(`Assigned Advisor: ${selectedCase.assignedCounselor || 'Paras Kumar'}`, 18, 102);
+                        pdf.text(`Advisor Note: ${selectedCase.counselorNote}`, 18, 112, { maxWidth: 170 });
+                        pdf.setFontSize(9);
+                        pdf.text('Managed by Paras Kumar · https://loanmukti.neeshant.in · We do not provide loans.', 18, 280);
+                        pdf.save(docItem.file);
+                      }}
+                      className="font-mono-num text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#AADF37] border border-[#141414] inline-flex items-center gap-1 shrink-0 cursor-pointer hover:bg-[#1f3dff] hover:text-white transition"
+                    >
+                      <Download className="w-3 h-3" /> PDF
+                    </button>
                   </div>
                 ))}
               </div>
@@ -837,6 +871,8 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               <ul className="space-y-2 text-xs text-[#141414]">
                 <li><strong>Account Name:</strong> {session.name}</li>
                 <li><strong>Verified Email:</strong> {session.email || session.identifier}</li>
+                {session.phone && <li><strong>Mobile Number:</strong> {session.phone}</li>}
+                {session.city && <li><strong>City:</strong> {session.city}</li>}
                 <li><strong>Verification:</strong> Email OTP Verified</li>
                 <li><strong>Status:</strong> Active &amp; Encrypted</li>
               </ul>

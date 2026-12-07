@@ -80,6 +80,10 @@ export interface UserAccount {
   name: string;
   email?: string;
   phone?: string;
+  city?: string;
+  approxDebt?: number;
+  loanTypes?: string;
+  harassmentActive?: boolean;
   role: 'user' | 'admin';
   provider: 'otp-api' | 'firebase-phone' | 'admin-password';
   firstLoginAt: string;
@@ -279,6 +283,8 @@ export async function sendOtpRequest(identifier: string, role: 'user' | 'admin',
         ok: boolean;
         challengeToken?: string;
         deliveryMode?: string;
+        accountExists?: boolean;
+        knownName?: string;
         error?: string;
       };
     }
@@ -288,7 +294,7 @@ export async function sendOtpRequest(identifier: string, role: 'user' | 'admin',
 
   return {
     ok: false,
-    error: 'OTP API unavailable on local Vite dev. Test on https://loanmukti.neeshant.in or run `vercel dev`.',
+    error: 'OTP service is temporarily unavailable. Please try again on https://loanmukti.neeshant.in.',
   };
 }
 
@@ -298,6 +304,10 @@ export async function verifyOtpRequest(params: {
   name?: string;
   email?: string;
   phone?: string;
+  city?: string;
+  approxDebt?: number;
+  loanTypes?: string;
+  harassmentActive?: boolean;
   role: 'user' | 'admin';
   challengeToken: string;
 }) {
@@ -311,12 +321,29 @@ export async function verifyOtpRequest(params: {
       const data = (await res.json()) as {
         ok: boolean;
         token?: string;
-        user?: { identifier: string; name: string; role: 'user' | 'admin' };
+        isNewAccount?: boolean;
+        user?: {
+          identifier: string;
+          name: string;
+          email?: string;
+          phone?: string;
+          city?: string;
+          approxDebt?: number;
+          loanTypes?: string;
+          harassmentActive?: boolean;
+          role: 'user' | 'admin';
+        };
         error?: string;
       };
       if (data.ok && data.user && data.token) {
-        const emailVal = params.email?.trim().toLowerCase() || (data.user.identifier.includes('@') ? data.user.identifier : undefined);
-        const phoneVal = params.phone?.trim() || (!data.user.identifier.includes('@') ? data.user.identifier : undefined);
+        const emailVal =
+          data.user.email ||
+          params.email?.trim().toLowerCase() ||
+          (data.user.identifier.includes('@') ? data.user.identifier : undefined);
+        const phoneVal =
+          data.user.phone ||
+          params.phone?.trim() ||
+          (!data.user.identifier.includes('@') ? data.user.identifier : undefined);
         const session: AuthSession = {
           ...data.user,
           ...(phoneVal ? { phone: phoneVal } : {}),
@@ -326,7 +353,7 @@ export async function verifyOtpRequest(params: {
         };
         saveSession(session);
 
-        if (firestoreDb) {
+        if (isFirebaseConfigured && firestoreDb && firebaseAuth?.currentUser) {
           const safeId = data.user.identifier.replace(/[^a-zA-Z0-9]/g, '_');
           await setDoc(
             doc(firestoreDb, 'users', safeId),
@@ -480,7 +507,7 @@ export async function deleteAccountRecord(identifier: string): Promise<{ ok: boo
 
 // --- CASES PERSISTENCE (CLOUD FIRESTORE + SERVERLESS API + LOCAL MERGE) ---
 export async function fetchCases(contact?: string, ownerUid?: string): Promise<DebtCase[]> {
-  if (isFirebaseConfigured && firestoreDb) {
+  if (isFirebaseConfigured && firestoreDb && firebaseAuth?.currentUser) {
     try {
       const colRef = collection(firestoreDb, 'cases');
       const q = ownerUid
@@ -604,7 +631,7 @@ export async function createCaseRequest(input: {
     updatedAt: new Date().toISOString(),
   };
 
-  if (isFirebaseConfigured && firestoreDb) {
+  if (isFirebaseConfigured && firestoreDb && firebaseAuth?.currentUser) {
     try {
       await setDoc(doc(firestoreDb, 'cases', newCase.id), {
         ...newCase,
@@ -652,7 +679,7 @@ export async function updateCaseRequest(
   const updatedAt = new Date().toISOString();
   const { id, ...fields } = input;
 
-  if (isFirebaseConfigured && firestoreDb) {
+  if (isFirebaseConfigured && firestoreDb && firebaseAuth?.currentUser) {
     try {
       await updateDoc(doc(firestoreDb, 'cases', id), {
         ...fields,
@@ -709,7 +736,11 @@ export async function deleteCaseRequest(id: string): Promise<{ ok: boolean; erro
       },
     });
     if (res.headers.get('content-type')?.includes('application/json')) {
-      return (await res.json()) as { ok: boolean; error?: string };
+      const resJson = (await res.json()) as { ok: boolean; error?: string };
+      if (resJson.ok) {
+        setLocalCases(getLocalCases().filter((c) => c.id !== id));
+      }
+      return resJson;
     }
   } catch {
     // Fallback to localStorage
@@ -752,7 +783,7 @@ export async function fetchCaseMessages(caseId: string): Promise<CaseMessage[]> 
     // fall through
   }
 
-  if (isFirebaseConfigured && firestoreDb) {
+  if (isFirebaseConfigured && firestoreDb && firebaseAuth?.currentUser) {
     try {
       const q = query(
         collection(firestoreDb, 'cases', caseId, 'messages'),
@@ -817,7 +848,7 @@ export async function sendCaseMessage(
     // fall through
   }
 
-  if (isFirebaseConfigured && firestoreDb) {
+  if (isFirebaseConfigured && firestoreDb && firebaseAuth?.currentUser) {
     try {
       await setDoc(doc(firestoreDb, 'cases', caseId, 'messages', savedMsg.id), savedMsg);
     } catch {
