@@ -86,15 +86,19 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
     });
   }, [session]);
 
+  const activeChatId =
+    selectedCase?.id ||
+    (session ? `USER-${session.identifier.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 24)}` : '');
+
   useEffect(() => {
-    if (!selectedCase) return;
-    fetchCaseMessages(selectedCase.id).then(setMessages);
+    if (!activeChatId) return;
+    fetchCaseMessages(activeChatId).then(setMessages);
     if (activeTab !== 'chat') return;
     const poll = window.setInterval(() => {
-      fetchCaseMessages(selectedCase.id).then(setMessages);
-    }, 12_000);
+      fetchCaseMessages(activeChatId).then(setMessages);
+    }, 5_000);
     return () => window.clearInterval(poll);
-  }, [selectedCase, activeTab]);
+  }, [activeChatId, activeTab]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -166,10 +170,10 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
 
   const handleSendChat = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!session || !selectedCase || !chatInput.trim()) return;
+    if (!session || !activeChatId || !chatInput.trim()) return;
     const text = chatInput.trim();
     setChatInput('');
-    const sent = await sendCaseMessage(selectedCase.id, session.name, text);
+    const sent = await sendCaseMessage(activeChatId, session.name, text, 'user');
     setMessages((prev) => [...prev, sent]);
   };
 
@@ -184,7 +188,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
             OTP-Protected User Portal
           </h1>
           <p className="text-sm text-[#6b6b66] mb-6">
-            Sign in with your Phone OTP and Gmail/email to view your orders, counselor chat, live case timeline, and security controls.
+            Sign in with your Email OTP to view your orders, counselor chat, live case timeline, and privacy controls.
           </p>
           <Link to="/login" className="btn-3d-blue px-7 py-3 text-sm w-full">
             Login with OTP <ArrowRight className="w-4 h-4" />
@@ -317,7 +321,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               {selectedCase ? `₹${selectedCase.otsTarget.toLocaleString('en-IN')}` : '—'}
             </p>
             <p className="text-[11px] font-mono-num text-[#141414]/80">
-              {selectedCase ? `Priority: ${selectedCase.priority}` : 'Save to Firebase'}
+              {selectedCase ? `Priority: ${selectedCase.priority}` : 'Secure Case Vault'}
             </p>
           </div>
         </div>
@@ -354,8 +358,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 Create Debt Relief Order / Case
               </h2>
               <p className="text-xs text-[#6b6b66] mt-0.5">
-                Linked to {session.name} ({session.phone || session.identifier}
-                {session.email ? ` · ${session.email}` : ''}). Saved in Cloud Firestore.
+                Linked to {session.name} ({session.email || session.identifier}). Saved securely to your private account.
               </p>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
@@ -479,7 +482,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
 
         {loading ? (
           <div className="ink-card p-10 text-center text-sm font-mono-num text-[#6b6b66]">
-            Loading your encrypted case record from Firebase...
+            Loading your encrypted case record...
           </div>
         ) : activeTab === 'overview' && selectedCase ? (
           <div className="grid lg:grid-cols-12 gap-6">
@@ -772,10 +775,10 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {selectedCase && (
+                {activeChatId && (
                   <button
                     type="button"
-                    onClick={() => fetchCaseMessages(selectedCase.id).then(setMessages)}
+                    onClick={() => fetchCaseMessages(activeChatId).then(setMessages)}
                     className="px-3 py-1 rounded-full border border-[#141414] bg-[#fafaf9] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <RefreshCw className="w-3 h-3" /> Sync
@@ -787,49 +790,43 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               </div>
             </div>
 
-            {!selectedCase ? (
-              <div className="flex-1 flex items-center justify-center text-sm text-[#6b6b66]">
-                Please create/select a debt case first to start chatting with your counselor.
-              </div>
-            ) : (
-              <>
-                <div className="flex-1 overflow-y-auto py-4 space-y-3">
-                  {messages.map((m) => (
+            <>
+              <div className="flex-1 overflow-y-auto py-4 space-y-3">
+                {messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                  >
                     <div
-                      key={m.id}
-                      className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                      className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm ${
+                        m.sender === 'user'
+                          ? 'bg-[#1f3dff] text-white'
+                          : 'bg-[#f2f2f0] text-[#141414] border border-[#e8e8e4]'
+                      }`}
                     >
-                      <div
-                        className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm ${
-                          m.sender === 'user'
-                            ? 'bg-[#1f3dff] text-white'
-                            : 'bg-[#f2f2f0] text-[#141414] border border-[#e8e8e4]'
-                        }`}
-                      >
-                        <p className="text-[10px] font-mono-num opacity-75 mb-1">
-                          {m.senderName}
-                        </p>
-                        <p>{m.text}</p>
-                      </div>
+                      <p className="text-[10px] font-mono-num opacity-75 mb-1">
+                        {m.senderName}
+                      </p>
+                      <p>{m.text}</p>
                     </div>
-                  ))}
-                  <div ref={chatEndRef} />
-                </div>
+                  </div>
+                ))}
+                <div ref={chatEndRef} />
+              </div>
 
-                <form onSubmit={handleSendChat} className="pt-3 border-t border-[#e8e8e4] flex gap-2">
-                  <input
-                    type="text"
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    placeholder="Type recovery call update or question..."
-                    className="flex-1 px-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
-                  />
-                  <button type="submit" className="btn-3d-blue px-5 text-xs cursor-pointer">
-                    <Send className="w-3.5 h-3.5" /> Send
-                  </button>
-                </form>
-              </>
-            )}
+              <form onSubmit={handleSendChat} className="pt-3 border-t border-[#e8e8e4] flex gap-2">
+                <input
+                  type="text"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="Type recovery call update or question..."
+                  className="flex-1 px-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
+                />
+                <button type="submit" className="btn-3d-blue px-5 text-xs cursor-pointer">
+                  <Send className="w-3.5 h-3.5" /> Send
+                </button>
+              </form>
+            </>
           </div>
         ) : activeTab === 'security' ? (
           <div className="grid sm:grid-cols-2 gap-5">
@@ -839,10 +836,9 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               </h2>
               <ul className="space-y-2 text-xs text-[#141414]">
                 <li><strong>Account Name:</strong> {session.name}</li>
-                <li><strong>Verified Phone:</strong> {session.phone || session.identifier}</li>
-                <li><strong>Linked Email:</strong> {session.email || 'Not provided'}</li>
-                <li><strong>Auth Provider:</strong> {session.provider === 'firebase-phone' ? 'Firebase Phone Auth' : 'HMAC-SHA256 Signed OTP'}</li>
-                <li><strong>UID:</strong> <span className="font-mono-num">{session.uid || 'Session-scoped'}</span></li>
+                <li><strong>Verified Email:</strong> {session.email || session.identifier}</li>
+                <li><strong>Verification:</strong> Email OTP Verified</li>
+                <li><strong>Status:</strong> Active &amp; Encrypted</li>
               </ul>
             </div>
 
@@ -853,7 +849,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
               <ul className="space-y-2 text-xs text-[#6b6b66]">
                 <li className="text-[#141414]">✓ <strong>PAN Auto-Masking:</strong> Active (`XXXXX1234F`)</li>
                 <li className="text-[#141414]">✓ <strong>Zero-Knowledge Tools:</strong> CIBIL &amp; RBI PDFs run 100% locally in browser</li>
-                <li className="text-[#141414]">✓ <strong>Firestore Owner Isolation:</strong> Strictly scoped to your `ownerUid`</li>
+                <li className="text-[#141414]">✓ <strong>Private Account Isolation:</strong> Strictly scoped to your verified account</li>
                 <li className="text-[#141414]">✓ <strong>Consent Version:</strong> `LM-DPDP-2026-v1.0`</li>
               </ul>
             </div>

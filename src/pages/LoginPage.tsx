@@ -3,15 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ShieldCheck,
-  Smartphone,
   Mail,
   ArrowRight,
   CheckCircle2,
-  User,
   KeyRound,
   RefreshCw,
 } from 'lucide-react';
-import { isValidEmail, isValidIndianPhone, sanitizeText } from '../lib/security';
+import { isValidEmail } from '../lib/security';
 import {
   sendOtpRequest,
   verifyOtpRequest,
@@ -23,11 +21,18 @@ interface LoginPageProps {
   onLoginSuccess: (session: AuthSession) => void;
 }
 
+function formatNameFromEmail(email: string): string {
+  const prefix = email.split('@')[0] || 'Borrower';
+  return prefix
+    .replace(/[._-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim()
+    .slice(0, 60) || 'Borrower';
+}
+
 export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
   const [step, setStep] = useState<'identifier' | 'otp'>('identifier');
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [challengeToken, setChallengeToken] = useState('');
@@ -45,24 +50,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     e.preventDefault();
     setError('');
 
-    const cleanName = sanitizeText(fullName, 60);
-    if (cleanName.length < 2) {
-      setError('Please enter your full name.');
-      return;
-    }
-
-    if (!isValidIndianPhone(phone.trim())) {
-      setError('Enter a valid 10-digit Indian mobile number (e.g. 9876543210).');
-      return;
-    }
-
-    if (!isValidEmail(email.trim())) {
-      setError('Please enter a valid Gmail / Email address to receive your OTP.');
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      setError('Please enter a valid Email address to receive your OTP.');
       return;
     }
 
     setLoading(true);
-    const res = await sendOtpRequest(email.trim(), 'user', cleanName);
+    const res = await sendOtpRequest(cleanEmail, 'user', formatNameFromEmail(cleanEmail));
     setLoading(false);
 
     if (!res.ok || !res.challengeToken) {
@@ -84,13 +79,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       return;
     }
 
+    const cleanEmail = email.trim().toLowerCase();
+    const derivedName = formatNameFromEmail(cleanEmail);
+
     setLoading(true);
     const res = await verifyOtpRequest({
-      identifier: email.trim(),
+      identifier: cleanEmail,
       otp: otp.trim(),
-      name: sanitizeText(fullName, 60),
-      email: email.trim().toLowerCase(),
-      phone: phone.trim(),
+      name: derivedName,
+      email: cleanEmail,
       role: 'user',
       challengeToken,
     });
@@ -103,8 +100,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
     const session: AuthSession = {
       ...res.user,
-      phone: phone.trim(),
-      email: email.trim().toLowerCase(),
+      email: cleanEmail,
       token: res.token,
     };
     onLoginSuccess(session);
@@ -134,31 +130,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
           </div>
 
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold leading-[1.06] text-[#141414]">
-            Verify via Email OTP.{' '}
-            <span className="text-[#8c8c87]">Unlock Your Case Portal.</span>
+            Sign In With Email OTP.{' '}
+            <span className="text-[#8c8c87]">Open Your Portal.</span>
           </h1>
 
           <p className="text-sm text-[#6b6b66] leading-relaxed">
-            Create or access your LoanMukti account by entering your name, mobile number, and Gmail/email. Your 6-digit OTP is sent straight to your inbox.
+            Sign up or log in instantly using just your email address. We send a 6-digit verification code directly to your inbox.
           </p>
 
           <div className="space-y-2.5 text-xs font-medium text-[#141414]">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
-              <span>Instant 6-Digit Email OTP + Phone Linked</span>
+              <span>1-Step Email &amp; 6-Digit OTP Sign In</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
-              <span>Live Orders, Case Timeline &amp; Counselor Chat</span>
+              <span>Live Case Timeline &amp; Advisor Chat</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1aa451]" />
-              <span>Cloud Firestore Sync · DPDP 2023 Protected</span>
+              <span>Private Encrypted Portal · DPDP 2023 Protected</span>
             </div>
           </div>
         </div>
 
-        {/* Right User OTP Auth Card */}
+        {/* Right User Email + OTP Auth Card */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -166,16 +162,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         >
           <div className="mb-6">
             <span className="inline-block text-[11px] font-mono-num font-bold px-3 py-1 rounded-full bg-[#AADF37] border border-[#141414] mb-2">
-              100% FREE EMAIL OTP
+              EMAIL OTP LOGIN
             </span>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#141414]">
               {step === 'identifier'
-                ? 'Create Account / Login with OTP'
+                ? 'Sign Up / Sign In With Email'
                 : 'Enter 6-Digit Email OTP'}
             </h2>
             <p className="text-xs sm:text-sm text-[#6b6b66] mt-1">
               {step === 'identifier'
-                ? 'Enter your name, mobile number, and Gmail/email. We will send a 6-digit OTP to your email.'
+                ? 'Enter your email address below. We will send a 6-digit OTP to verify your account.'
                 : `Enter the 6-digit code sent to ${email}.`}
             </p>
           </div>
@@ -184,51 +180,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             <form onSubmit={handleSendOtp} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#141414] mb-1.5">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-[#6b6b66] absolute left-3.5 top-3" />
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g., Rahul Sharma"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] bg-[#fafaf9] text-sm outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#141414] mb-1.5">
-                  Indian Mobile Number (+91)
-                </label>
-                <div className="relative">
-                  <Smartphone className="w-4 h-4 text-[#6b6b66] absolute left-3.5 top-3" />
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="9876543210"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] bg-[#fafaf9] text-sm outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#141414] mb-1.5">
-                  Gmail / Email Address <span className="text-[#1f3dff]">(OTP will be sent here)</span>
+                  Email Address
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-[#6b6b66] absolute left-3.5 top-3" />
                   <input
                     type="email"
                     required
+                    autoFocus
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@gmail.com"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] bg-[#fafaf9] text-sm outline-none"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] bg-[#fafaf9] text-sm outline-none"
                   />
                 </div>
               </div>
@@ -256,7 +219,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   6-Digit OTP Sent to Your Email!
                 </p>
                 <p className="text-[#6b6b66] mt-0.5">
-                  Check your inbox (or spam folder) for <strong>{email}</strong>.
+                  Check your inbox for <strong>{email}</strong>.
                 </p>
               </div>
 
@@ -271,6 +234,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                     inputMode="numeric"
                     maxLength={6}
                     required
+                    autoFocus
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="Enter 6-digit OTP"
@@ -304,7 +268,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   }}
                   className="font-semibold text-[#6b6b66] hover:text-[#141414] cursor-pointer"
                 >
-                  ← Change details
+                  ← Change email
                 </button>
                 <button
                   type="button"

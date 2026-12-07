@@ -153,7 +153,24 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
       setChatMessages(msgs);
       setChatLoading(false);
     });
+    const poll = window.setInterval(() => {
+      fetchCaseMessages(chatCaseId).then(setChatMessages);
+    }, 5_000);
+    return () => window.clearInterval(poll);
   }, [chatCaseId]);
+
+  useEffect(() => {
+    if (session?.role !== 'admin' || adminTab !== 'chats') return;
+    const poll = window.setInterval(() => {
+      void fetchAllChats().then((chatsRes) => {
+        if (chatsRes.ok) {
+          setChatThreads(chatsRes.threads || []);
+          setAiChats(chatsRes.aiChats || []);
+        }
+      });
+    }, 5_000);
+    return () => window.clearInterval(poll);
+  }, [session, adminTab]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -479,13 +496,13 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
             <div className="text-xs">
               <p className="font-extrabold text-[#141414]">
                 {isPersistentDb
-                  ? `Permanent Database Connected (${storageMode})`
-                  : 'Temporary Memory Mode — Data Resets on Vercel Redeploy'}
+                  ? 'Permanent Cloud Database Connected'
+                  : 'Temporary Memory Mode — Connect Cloud Storage'}
               </p>
               <p className="text-[#141414]/80 mt-0.5">
                 {isPersistentDb
                   ? 'All cases, logged-in user accounts, and chat history are saved permanently across redeploys.'
-                  : 'Connect Upstash Redis / Vercel KV (KV_REST_API_URL or UPSTASH_REDIS_REST_URL) or Firebase Service Account (FIREBASE_SERVICE_ACCOUNT_JSON) in Vercel Env Vars so data stays 100% permanent on code changes.'}
+                  : 'Open DB Backup & Setup to connect permanent cloud storage so data stays saved across redeploys.'}
               </p>
             </div>
           </div>

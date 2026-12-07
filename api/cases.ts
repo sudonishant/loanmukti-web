@@ -310,6 +310,7 @@ async function sendCaseReceiptEmail(caseItem: DebtCase): Promise<boolean> {
 function sendJson(res: ServerResponse, status: number, body: Record<string, unknown>) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.end(JSON.stringify(body));
 }
 

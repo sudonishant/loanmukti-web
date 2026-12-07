@@ -2,7 +2,13 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
-import { getSavedSession, saveSession, type AuthSession } from './lib/session';
+import {
+  getSavedSession,
+  saveSession,
+  getSavedAdminSession,
+  saveAdminSession,
+  type AuthSession,
+} from './lib/session';
 import { initAnalytics, trackPageView } from './lib/analytics';
 
 const ServicesPage = lazy(() => import('./pages/ServicesPage').then((m) => ({ default: m.ServicesPage })));
@@ -108,6 +114,7 @@ const RouteSeoAndAnalytics: React.FC = () => {
 
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(() => getSavedSession());
+  const [adminSession, setAdminSession] = useState<AuthSession | null>(() => getSavedAdminSession());
 
   useEffect(() => {
     if (!session) return;
@@ -127,6 +134,16 @@ export default function App() {
   const handleLogout = () => {
     saveSession(null);
     setSession(null);
+  };
+
+  const handleAdminLoginSuccess = (newAdminSession: AuthSession) => {
+    saveAdminSession(newAdminSession);
+    setAdminSession(newAdminSession);
+  };
+
+  const handleAdminLogout = () => {
+    saveAdminSession(null);
+    setAdminSession(null);
   };
 
   return (
@@ -162,9 +179,9 @@ export default function App() {
               path="/admin"
               element={
                 <AdminPortalPage
-                  session={session}
-                  onLoginSuccess={handleLoginSuccess}
-                  onLogout={handleLogout}
+                  session={adminSession}
+                  onLoginSuccess={handleAdminLoginSuccess}
+                  onLogout={handleAdminLogout}
                 />
               }
             />

@@ -19,7 +19,13 @@ import {
   isFirebaseConfigured,
 } from './firebaseConfig';
 import { createConsentRecord } from './security';
-import { getSavedSession, saveSession, type AuthSession } from './session';
+import {
+  getSavedSession,
+  saveSession,
+  getSavedAdminSession,
+  saveAdminSession,
+  type AuthSession,
+} from './session';
 
 export { getSavedSession, saveSession, type AuthSession };
 
@@ -370,7 +376,7 @@ export async function adminPasswordLogin(password: string): Promise<{
           token: data.token,
           provider: 'otp-api',
         };
-        saveSession(session);
+        saveAdminSession(session);
         return { ok: true, user: session };
       }
       return { ok: false, error: data.error || 'Incorrect admin password.' };
@@ -387,7 +393,7 @@ export async function adminPasswordLogin(password: string): Promise<{
       token: `local_admin_${Date.now()}`,
       provider: 'otp-api',
     };
-    saveSession(session);
+    saveAdminSession(session);
     void pingAccountActivity(session, false);
     return { ok: true, user: session };
   }
@@ -429,7 +435,7 @@ export async function fetchAccountsList(): Promise<{
   error?: string;
 }> {
   try {
-    const session = getSavedSession();
+    const session = getSavedAdminSession() || getSavedSession();
     const res = await fetch('/api/auth?action=accounts', {
       headers: {
         ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
@@ -453,7 +459,7 @@ export async function fetchAccountsList(): Promise<{
 
 export async function deleteAccountRecord(identifier: string): Promise<{ ok: boolean }> {
   try {
-    const session = getSavedSession();
+    const session = getSavedAdminSession() || getSavedSession();
     const res = await fetch(
       `/api/auth?action=accounts&identifier=${encodeURIComponent(identifier)}`,
       {
@@ -658,7 +664,7 @@ export async function updateCaseRequest(
   }
 
   try {
-    const session = getSavedSession();
+    const session = getSavedAdminSession() || getSavedSession();
     const res = await fetch('/api/cases', {
       method: 'PATCH',
       headers: {
@@ -695,7 +701,7 @@ export async function updateCaseRequest(
 
 export async function deleteCaseRequest(id: string): Promise<{ ok: boolean; error?: string }> {
   try {
-    const session = getSavedSession();
+    const session = getSavedAdminSession() || getSavedSession();
     const res = await fetch(`/api/cases?id=${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: {
@@ -789,7 +795,10 @@ export async function sendCaseMessage(
   };
 
   try {
-    const session = getSavedSession();
+    const session =
+      sender === 'counselor'
+        ? getSavedAdminSession() || getSavedSession()
+        : getSavedSession();
     const res = await fetch(`/api/cases?action=messages&caseId=${encodeURIComponent(caseId)}`, {
       method: 'POST',
       headers: {
@@ -834,7 +843,7 @@ export async function fetchAllChats(): Promise<{
   aiChats: AiChatSessionRecord[];
 }> {
   try {
-    const session = getSavedSession();
+    const session = getSavedAdminSession() || getSavedSession();
     const res = await fetch('/api/cases?action=all-chats', {
       headers: {
         ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
@@ -888,7 +897,7 @@ export async function saveAiChatHistory(params: {
 
 export async function exportBackendBackup(): Promise<Record<string, unknown> | null> {
   try {
-    const session = getSavedSession();
+    const session = getSavedAdminSession() || getSavedSession();
     const res = await fetch('/api/cases?action=export-backup', {
       headers: {
         ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
@@ -907,7 +916,7 @@ export async function importBackendBackup(
   payload: Record<string, unknown>
 ): Promise<{ ok: boolean; storageMode?: StorageBackendMode; error?: string }> {
   try {
-    const session = getSavedSession();
+    const session = getSavedAdminSession() || getSavedSession();
     const res = await fetch('/api/cases?action=import-backup', {
       method: 'POST',
       headers: {

@@ -52,7 +52,7 @@ export const PrivacyPage: React.FC = () => (
     <section className="space-y-2">
       <h2 className="font-display text-xl font-bold">3. Storage, Security &amp; Your Rights (DPDP Act 2023)</h2>
       <p className="text-[#6b6b66]">
-        Account and case records are stored securely in Google Cloud Firestore with strict owner-only access rules. Under India&apos;s Digital Personal Data Protection (DPDP) Act 2023, you may request access, correction, or deletion of your data at any time by emailing{' '}
+        Account and case records are stored securely with strict owner-only access controls. Under India&apos;s Digital Personal Data Protection (DPDP) Act 2023, you may request access, correction, or deletion of your data at any time by emailing{' '}
         <a href="mailto:parascseai@gmail.com" className="text-[#1f3dff] font-semibold underline">
           parascseai@gmail.com
         </a>{' '}
