@@ -16,15 +16,17 @@ if (!globalMem.__lmKvMemory) {
   globalMem.__lmKvMemory = {};
 }
 
+function cleanEnv(val?: string): string {
+  return (val || '').trim().replace(/^["']+|["']+$/g, '');
+}
+
 function getUpstashConfig(): { url: string; token: string } | null {
   const url =
-    process.env.KV_REST_API_URL ||
-    process.env.UPSTASH_REDIS_REST_URL ||
-    '';
+    cleanEnv(process.env.KV_REST_API_URL) ||
+    cleanEnv(process.env.UPSTASH_REDIS_REST_URL);
   const token =
-    process.env.KV_REST_API_TOKEN ||
-    process.env.UPSTASH_REDIS_REST_TOKEN ||
-    '';
+    cleanEnv(process.env.KV_REST_API_TOKEN) ||
+    cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN);
   if (url && token) {
     return { url: url.replace(/\/+$/, ''), token };
   }

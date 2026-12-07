@@ -333,6 +333,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const url = new URL(req.url || '/', 'http://localhost');
   const action = url.searchParams.get('action') || '';
 
+  if (action === 'health') {
+    return sendJson(res, 200, {
+      ok: true,
+      storageMode: getStorageMode(),
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   if (action === 'all-chats') {
     if (!verifyAdminHeader(req)) {
       return sendJson(res, 401, { ok: false, error: 'Admin authorization required.' });
