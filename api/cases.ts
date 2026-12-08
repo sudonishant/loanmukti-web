@@ -47,7 +47,11 @@ export interface DebtCase {
   contact: string;
   email?: string;
   phone?: string;
+  alternatePhone?: string;
   city: string;
+  profession?: string;
+  recoveryHarassment?: 'Yes' | 'No';
+  queries?: string;
   debtAmount: number;
   missedEmis: number;
   loanTypes: string;
@@ -546,7 +550,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const contact = String(body.contact || '').trim().slice(0, 80);
     const email = body.email ? String(body.email).trim().slice(0, 80) : undefined;
     const phone = body.phone ? String(body.phone).trim().slice(0, 30) : undefined;
+    const alternatePhone = body.alternatePhone
+      ? String(body.alternatePhone).trim().slice(0, 30)
+      : undefined;
     const city = String(body.city || 'India').trim().slice(0, 40);
+    const profession = body.profession ? String(body.profession).trim().slice(0, 80) : undefined;
+    const recoveryHarassment =
+      body.recoveryHarassment === 'Yes' || body.recoveryHarassment === 'No'
+        ? body.recoveryHarassment
+        : undefined;
+    const queries = body.queries ? String(body.queries).trim().slice(0, 500) : undefined;
     const debtAmount = Math.max(50000, Number(body.debtAmount || 500000));
     const missedEmis = Math.max(0, Number(body.missedEmis || 0));
     const loanTypes = String(body.loanTypes || 'Unsecured Loans').trim().slice(0, 120);
@@ -588,7 +601,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       contact,
       ...(email ? { email } : {}),
       ...(phone ? { phone } : {}),
+      ...(alternatePhone ? { alternatePhone } : {}),
       city,
+      ...(profession ? { profession } : {}),
+      ...(recoveryHarassment ? { recoveryHarassment } : {}),
+      ...(queries ? { queries } : {}),
       debtAmount,
       missedEmis,
       loanTypes,
@@ -605,7 +622,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       documentsStatus,
       stageIndex: 0,
       status: 'NEW',
-      priority: missedEmis >= 2 || debtAmount >= 500000 ? 'HOT' : 'WARM',
+      priority: recoveryHarassment === 'Yes' || missedEmis >= 2 || debtAmount >= 500000 ? 'HOT' : 'WARM',
       otsTarget,
       savedSoFar: 0,
       counselorNote: body.counselorNote
@@ -650,6 +667,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       ...(body.city !== undefined ? { city: String(body.city).trim().slice(0, 40) } : {}),
       ...(body.email !== undefined ? { email: String(body.email).trim().slice(0, 80) } : {}),
       ...(body.phone !== undefined ? { phone: String(body.phone).trim().slice(0, 30) } : {}),
+      ...(body.alternatePhone !== undefined
+        ? { alternatePhone: String(body.alternatePhone).trim().slice(0, 30) }
+        : {}),
+      ...(body.profession !== undefined
+        ? { profession: String(body.profession).trim().slice(0, 80) }
+        : {}),
+      ...(body.recoveryHarassment === 'Yes' || body.recoveryHarassment === 'No'
+        ? { recoveryHarassment: body.recoveryHarassment }
+        : {}),
+      ...(body.queries !== undefined ? { queries: String(body.queries).trim().slice(0, 500) } : {}),
       ...(body.debtAmount !== undefined
         ? { debtAmount: Math.max(50000, Number(body.debtAmount)) }
         : {}),

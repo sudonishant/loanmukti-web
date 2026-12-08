@@ -275,7 +275,11 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
       contact: c.contact,
       email: c.email || '',
       phone: c.phone || '',
+      alternatePhone: c.alternatePhone || '',
       city: c.city,
+      profession: c.profession || 'Private Company Employee',
+      recoveryHarassment: c.recoveryHarassment || 'No',
+      queries: c.queries || '',
       debtAmount: c.debtAmount,
       missedEmis: c.missedEmis,
       loanTypes: c.loanTypes,
@@ -767,10 +771,17 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
                             Missed EMIs: <strong className="text-[#141414]">{c.missedEmis}</strong> ·
                             Stage: <strong className="text-[#1f3dff]">{STAGES[c.stageIndex] || STAGES[0]}</strong>
                           </p>
-                          {(c.lenders || c.hardshipReason || c.nextActionTitle) && (
+                          {(c.profession || c.recoveryHarassment || c.alternatePhone || c.queries || c.hardshipReason || c.nextActionTitle) && (
                             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#6b6b66] pt-1">
-                              {c.lenders && <span><strong>Lenders:</strong> {c.lenders}</span>}
+                              {c.profession && <span><strong>Profession:</strong> {c.profession}</span>}
+                              {c.recoveryHarassment && (
+                                <span className={c.recoveryHarassment === 'Yes' ? 'text-[#e5484d] font-bold' : ''}>
+                                  <strong>Harassment:</strong> {c.recoveryHarassment}
+                                </span>
+                              )}
+                              {c.alternatePhone && <span><strong>Alt Phone:</strong> {c.alternatePhone}</span>}
                               {c.hardshipReason && <span><strong>Hardship:</strong> {c.hardshipReason}</span>}
+                              {c.queries && <span><strong>Queries:</strong> {c.queries}</span>}
                               {c.nextActionTitle && (
                                 <span className="text-[#141414]">
                                   <strong>Next:</strong> {c.nextActionTitle}
@@ -1084,6 +1095,51 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
                                 type="text"
                                 value={editDraft.documentsStatus || ''}
                                 onChange={(e) => setEditDraft({ ...editDraft, documentsStatus: e.target.value })}
+                                className="w-full px-3 py-2 rounded-xl border-2 border-[#e8e8e4] text-xs"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-bold mb-1">Alternate Phone</label>
+                              <input
+                                type="tel"
+                                value={editDraft.alternatePhone || ''}
+                                onChange={(e) => setEditDraft({ ...editDraft, alternatePhone: e.target.value })}
+                                className="w-full px-3 py-2 rounded-xl border-2 border-[#e8e8e4] text-xs font-mono-num"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-bold mb-1">Profession</label>
+                              <select
+                                value={editDraft.profession || 'Private Company Employee'}
+                                onChange={(e) => setEditDraft({ ...editDraft, profession: e.target.value })}
+                                className="w-full px-3 py-2 rounded-xl border-2 border-[#e8e8e4] text-xs bg-white"
+                              >
+                                <option value="Private Company Employee">Private Company Employee</option>
+                                <option value="Government Employee">Government Employee</option>
+                                <option value="Small Business">Small Business</option>
+                                <option value="Business with more than 10 employees">Business with more than 10 employees</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-bold mb-1">Recovery Harassment</label>
+                              <select
+                                value={editDraft.recoveryHarassment || 'No'}
+                                onChange={(e) =>
+                                  setEditDraft({ ...editDraft, recoveryHarassment: e.target.value as 'Yes' | 'No' })
+                                }
+                                className="w-full px-3 py-2 rounded-xl border-2 border-[#e8e8e4] text-xs bg-white"
+                              >
+                                <option value="Yes">Yes</option>
+                                <option value="No">No</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-bold mb-1">Queries (if any)</label>
+                              <input
+                                type="text"
+                                value={editDraft.queries || ''}
+                                onChange={(e) => setEditDraft({ ...editDraft, queries: e.target.value })}
                                 className="w-full px-3 py-2 rounded-xl border-2 border-[#e8e8e4] text-xs"
                               />
                             </div>

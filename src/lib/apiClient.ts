@@ -36,7 +36,11 @@ export interface DebtCase {
   contact: string;
   email?: string;
   phone?: string;
+  alternatePhone?: string;
   city: string;
+  profession?: string;
+  recoveryHarassment?: 'Yes' | 'No';
+  queries?: string;
   debtAmount: number;
   missedEmis: number;
   loanTypes: string;
@@ -582,7 +586,11 @@ export async function createCaseRequest(input: {
   contact: string;
   email?: string;
   phone?: string;
+  alternatePhone?: string;
   city: string;
+  profession?: string;
+  recoveryHarassment?: 'Yes' | 'No';
+  queries?: string;
   debtAmount: number;
   missedEmis: number;
   loanTypes: string;
@@ -607,7 +615,11 @@ export async function createCaseRequest(input: {
     contact: input.contact,
     ...(input.email ? { email: input.email } : {}),
     ...(input.phone ? { phone: input.phone } : {}),
+    ...(input.alternatePhone ? { alternatePhone: input.alternatePhone } : {}),
     city: input.city || 'India',
+    ...(input.profession ? { profession: input.profession } : {}),
+    ...(input.recoveryHarassment ? { recoveryHarassment: input.recoveryHarassment } : {}),
+    ...(input.queries ? { queries: input.queries } : {}),
     debtAmount: input.debtAmount,
     missedEmis: input.missedEmis,
     loanTypes: input.loanTypes,
@@ -624,7 +636,10 @@ export async function createCaseRequest(input: {
     documentsStatus: input.documentsStatus || 'Pending Document Audit',
     stageIndex: 0,
     status: 'NEW',
-    priority: input.missedEmis >= 2 || input.debtAmount >= 500000 ? 'HOT' : 'WARM',
+    priority:
+      input.recoveryHarassment === 'Yes' || input.missedEmis >= 2 || input.debtAmount >= 500000
+        ? 'HOT'
+        : 'WARM',
     otsTarget: input.otsTarget ?? Math.round(input.debtAmount * 0.48),
     savedSoFar: 0,
     counselorNote: input.counselorNote || 'New case enrolled via portal. Initial review queued.',

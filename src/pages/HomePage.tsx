@@ -37,7 +37,7 @@ const LazyScroll3DStory: React.FC = () => {
           observer.disconnect();
         }
       },
-      { rootMargin: '1400px' }
+      { rootMargin: '600px' }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -76,10 +76,10 @@ export const HomePage: React.FC = () => {
   }, []);
 
   const floatingGlyphs = [
-    { label: 'RBI 2026', pos: 'top-14 left-[8%]' },
-    { label: 'OTS -52%', pos: 'top-24 right-[10%]' },
-    { label: '8AM–7PM', pos: 'top-[42%] left-[5%]' },
-    { label: '{ shield }', pos: 'top-[38%] right-[6%]' },
+    { label: 'RBI 2026', pos: 'top-[42%] left-[4%]' },
+    { label: 'OTS -52%', pos: 'top-[46%] right-[4%]' },
+    { label: '8AM–7PM', pos: 'top-12 left-[5%]' },
+    { label: '{ shield }', pos: 'top-12 right-[5%]' },
     { label: 'NOC', pos: 'bottom-28 left-[12%]' },
     { label: 'DPDP 23', pos: 'bottom-24 right-[12%]' },
   ];
@@ -96,7 +96,7 @@ export const HomePage: React.FC = () => {
     },
     {
       icon: <CreditCard className="w-5 h-5" />,
-      title: 'Credit Card Settlement',
+      title: 'Waiver on Credit Card',
       short: 'Escape 36–42% APR minimum-due traps legally.',
       backTitle: 'OTS Strategy',
       backDesc:
@@ -105,7 +105,7 @@ export const HomePage: React.FC = () => {
     },
     {
       icon: <Smartphone className="w-5 h-5" />,
-      title: 'Instant Loan App Relief',
+      title: 'Instant App Loan Relief',
       short: 'Protection from aggressive NBFC & digital app recovery.',
       backTitle: 'Digital Privacy Shield',
       backDesc:
@@ -125,27 +125,27 @@ export const HomePage: React.FC = () => {
 
   const steps = [
     {
-      step: '01',
-      title: 'Find the real leak',
-      desc: 'Browser mein hi apna CIBIL PDF aur sabhi overdue EMIs safely audit karein.',
+      step: '01 — FREE CREDIT AUDIT',
+      title: 'Understand Your Debt',
+      desc: 'We review your CIBIL report, outstanding loans and credit card dues to identify your financial obligations and possible relief options.',
       pill: '✓ Free CIBIL Audit',
     },
     {
-      step: '02',
-      title: 'Activate Legal Shield',
-      desc: 'Recovery calls aur ghar/office visits ko hamare paralegals par redirect karein.',
+      step: '02 — LEGAL SUPPORT',
+      title: 'Protect Your Peace',
+      desc: 'Get professional guidance on recovery harassment, lender communications and your rights under applicable RBI guidelines.',
       pill: '✓ 8AM–7PM RBI Rule',
     },
     {
-      step: '03',
-      title: 'Bank OTS Negotiation',
-      desc: 'Written One-Time Settlement ke zariye 35–55% tak principal/interest waiver paayein.',
-      pill: '✓ Written Letter',
+      step: '03 — OTS & WAIVER NEGOTIATION',
+      title: 'Negotiate Your Debt Relief',
+      desc: 'We approach lenders to negotiate possible principal and interest waivers through mutually agreed written OTS proposals.',
+      pill: '✓ Written OTS',
     },
     {
-      step: '04',
-      title: 'Keep NOC & rebuild',
-      desc: 'Direct bank ko pay karein, official NDC collect karein, aur naye sire se shuru karein.',
+      step: '04 — OFFICIAL CLOSURE',
+      title: 'Close Your Dues. Rebuild Your Future.',
+      desc: 'Make payments directly to the lender, obtain official closure or settlement documents, and take informed steps towards rebuilding your credit profile.',
       pill: '✓ Official NDC',
     },
   ];
@@ -156,21 +156,21 @@ export const HomePage: React.FC = () => {
       badge: 'Call Redirection',
       tint: 'bg-[#dfe3ff]',
       title: 'Paralegal Harassment Shield',
-      desc: 'Creditor calls aur visits ko hamari paralegal team handle karti hai. Aap apni family aur kaam par focus karein — hum RBI Fair Practices rules enforce karte hain.',
+      desc: 'Our paralegal team handles recovery calls and visits so you can focus on your family and work — while we enforce RBI Fair Practices guidelines.',
     },
     {
       icon: <Gavel className="w-5 h-5" />,
       badge: 'Advocate Support',
       tint: 'bg-[#ffe3d3]',
       title: 'Legal Notice & Court Defense',
-      desc: 'Experienced advocates aapko legal notices ka reply draft karne, arbitration/Section 138 guidance, aur RBI Ombudsman escalation mein poori madad karte hain.',
+      desc: 'Experienced advocates help you draft replies to legal notices, handle arbitration and Section 138 guidance, and escalate matters to the RBI Ombudsman.',
     },
     {
       icon: <HeartHandshake className="w-5 h-5" />,
       badge: 'Zero Judgment',
       tint: 'bg-[#e9f8d0]',
       title: 'Empathetic Debt Counseling',
-      desc: 'Hamari trained team bina kisi judgment ke aapki baat sunti hai aur aapki disposable income ke hisaab se realistic, stress-free repayment roadmap banati hai.',
+      desc: 'Our trained counselors listen without judgment and create a realistic, stress-free resolution roadmap aligned with your disposable income.',
     },
   ];
 
@@ -223,35 +223,51 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="bg-white text-[#141414]">
-      {/* 1. DECKERJ-STYLE CENTERED HERO */}
-      <section className="relative overflow-hidden bg-white pt-8 pb-16 sm:pt-14 sm:pb-24 px-4 sm:px-6 lg:px-8">
+      {/* 1. DECKERJ-STYLE CENTERED HERO WITH LAWFUL COVER BACKDROP */}
+      <section className="relative overflow-hidden bg-white pt-10 pb-16 sm:pt-16 sm:pb-24 px-4 sm:px-6 lg:px-8">
+        {/* Lawful Advocate Cover Background Image */}
+        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+          <img
+            src="/lawyer-hero-cover.jpg"
+            alt=""
+            aria-hidden="true"
+            className="w-full h-full object-cover object-center opacity-[0.36] sm:opacity-[0.40] saturate-[0.9]"
+          />
+          <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,rgba(255,255,255,0.86)_0%,rgba(255,255,255,0.52)_58%,rgba(255,255,255,0.85)_100%)]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/75 via-transparent to-white" />
+        </div>
+
         {/* Subtle Floating Monospace Glyphs (PC) */}
-        <div className="hidden lg:block pointer-events-none select-none">
+        <div className="hidden lg:block pointer-events-none select-none relative z-[1]">
           {floatingGlyphs.map((g) => (
             <span
               key={g.label}
-              className={`absolute ${g.pos} font-mono-num text-xs text-[#cbcbc6] font-medium`}
+              className={`absolute ${g.pos} font-mono-num text-xs text-[#a3a39d] font-medium`}
             >
               {g.label}
             </span>
           ))}
         </div>
 
-        <div className="max-w-5xl mx-auto text-center space-y-6 sm:space-y-8 relative">
-          {/* Two-Tone Display Headline */}
+        <div className="max-w-5xl mx-auto text-center space-y-6 sm:space-y-8 relative z-10">
+          {/* Centered Two-Tone Legal Headline */}
           <motion.div
-            initial={{ opacity: 0, y: 14 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className="space-y-3"
+            transition={{ duration: 0.45 }}
+            className="space-y-3.5 text-center mx-auto"
           >
-            <h1 className="font-display text-[36px] sm:text-[56px] lg:text-[68px] font-extrabold leading-[1.02] tracking-[-0.03em]">
-              <span className="block text-[#141414]">Get relief from harassment,{' '}</span>
-              <span className="block text-[#8c8c87]">settle debt with law.</span>
+            <h1 className="font-display font-extrabold tracking-[-0.03em] text-center mx-auto">
+              <span className="block text-[#141414] text-[34px] sm:text-[56px] lg:text-[66px] leading-[1.04]">
+                Get Relief From Harassment
+              </span>
+              <span className="block text-[#1f3dff] text-[22px] sm:text-[36px] lg:text-[44px] leading-[1.14] mt-2">
+                Debt Waiver. Financial Relief. A Fresh Start
+              </span>
             </h1>
-            <p className="text-sm sm:text-base text-[#6b6b66] max-w-xl mx-auto">
-              RBI-aligned debt resolution &amp; anti-harassment shield across India.{' '}
-              <span className="font-semibold text-[#141414]">We do not provide loans.</span>
+            <p className="text-sm sm:text-base text-[#40403c] font-medium max-w-xl mx-auto text-center">
+              RBI-aligned legal debt resolution &amp; anti-harassment shield across India.{' '}
+              <span className="font-bold text-[#141414]">We do not provide loans.</span>
             </p>
           </motion.div>
 
@@ -328,29 +344,63 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 2. DECKERJ-STYLE EDITORIAL MANIFESTO WITH PASTEL HIGHLIGHT TOKENS */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-t border-[#e8e8e4] bg-white">
-        <div className="max-w-5xl mx-auto text-center">
-          <p className="font-display text-2xl sm:text-4xl lg:text-[50px] font-bold leading-[1.18] tracking-[-0.025em] text-[#141414]">
-            We{' '}
-            <span className="inline-block px-3 py-0.5 rounded-2xl bg-[#ffe3d3] border-2 border-[#141414] -rotate-1">
-              listen
-            </span>{' '}
-            without judgment,{' '}
-            <span className="inline-block px-3 py-0.5 rounded-2xl bg-[#dfe3ff] border-2 border-[#141414] rotate-1 text-[#1f3dff]">
-              shield
-            </span>{' '}
-            you from recovery harassment,{' '}
-            <span className="inline-block px-3 py-0.5 rounded-2xl bg-[#ffd0e1] border-2 border-[#141414] -rotate-1">
-              negotiate
-            </span>{' '}
-            written OTS waivers, and help{' '}
-            <span className="inline-block px-3 py-0.5 rounded-2xl bg-[#AADF37] border-2 border-[#141414] rotate-1">
-              Pan-India
-            </span>{' '}
-            borrowers become debt-free.
-          </p>
-        </div>
+      {/* 2. EDITORIAL MANIFESTO WITH ANIMATED BOLD HEADLINE & HIGHLIGHT TOKENS */}
+      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-t border-[#e8e8e4] bg-white overflow-hidden">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="max-w-5xl mx-auto text-center space-y-6 sm:space-y-8"
+        >
+          <motion.h2
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.45, delay: 0.05 }}
+            className="font-display text-3xl sm:text-5xl lg:text-[54px] font-extrabold leading-[1.08] tracking-[-0.03em] text-[#141414]"
+          >
+            Your Debt Doesn&apos;t Define You.{' '}
+            <span className="text-[#1f3dff]">Your Future Is Still Yours.</span>
+          </motion.h2>
+
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.5, delay: 0.14 }}
+            className="font-display text-xl sm:text-3xl lg:text-[34px] font-bold leading-[1.72] tracking-[-0.02em] text-[#141414] max-w-4xl mx-auto"
+          >
+            Facing overwhelming loans, credit card dues, or recovery harassment? We{' '}
+            <motion.span
+              whileHover={{ scale: 1.04, rotate: 0 }}
+              className="inline-block px-3 py-0.5 rounded-2xl bg-[#ffe3d3] border-2 border-[#141414] -rotate-1 font-extrabold"
+            >
+              listen without judgment,
+            </motion.span>{' '}
+            guide you through{' '}
+            <motion.span
+              whileHover={{ scale: 1.04, rotate: 0 }}
+              className="inline-block px-3 py-0.5 rounded-2xl bg-[#dfe3ff] border-2 border-[#141414] rotate-1 text-[#1f3dff] font-extrabold"
+            >
+              legal support,
+            </motion.span>{' '}
+            negotiate{' '}
+            <motion.span
+              whileHover={{ scale: 1.04, rotate: 0 }}
+              className="inline-block px-3 py-0.5 rounded-2xl bg-[#ffd0e1] border-2 border-[#141414] -rotate-1 font-extrabold"
+            >
+              potential debt waivers,
+            </motion.span>{' '}
+            and help you{' '}
+            <motion.span
+              whileHover={{ scale: 1.04, rotate: 0 }}
+              className="inline-block px-3 py-0.5 rounded-2xl bg-[#AADF37] border-2 border-[#141414] rotate-1 font-extrabold"
+            >
+              take control of your financial future
+            </motion.span>
+          </motion.p>
+        </motion.div>
       </section>
 
       {/* 3. GROWTH & DEBT RELIEF ESTIMATOR (DECKERJ #f2f2f0 BENTO TILES) */}
@@ -364,8 +414,8 @@ export const HomePage: React.FC = () => {
                 <span className="text-[#8c8c87]">end to end.</span>
               </h2>
             </div>
-            <p className="lg:col-span-5 text-sm sm:text-base text-[#6b6b66] leading-relaxed">
-              Apna total unsecured loan amount select karein aur dekhein ki RBI-aligned One-Time Settlement se aap kitni bachat kar sakte hain.
+            <p className="lg:col-span-5 text-sm sm:text-base text-[#6b6b66] leading-relaxed font-medium">
+              Select your total unsecured loan amount to estimate potential principal and interest savings through RBI-aligned One-Time Settlement.
             </p>
           </div>
 
@@ -473,39 +523,54 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* 4-Column Method Tiles (Swipeable on Phone, Grid on PC) */}
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-mono-num uppercase tracking-wider text-[#6b6b66] font-bold">
-                THE 4-STEP LOOP
-              </span>
+          <div className="pt-2 space-y-6">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.45 }}
+              className="flex flex-wrap items-end justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <span className="inline-block text-xs font-mono-num uppercase tracking-wider text-[#1f3dff] font-extrabold bg-[#dfe3ff] border border-[#141414] px-3 py-1 rounded-full">
+                  Our 4-Step Debt Relief Process
+                </span>
+                <h3 className="font-display text-2xl sm:text-4xl font-extrabold text-[#141414] leading-[1.08] tracking-[-0.025em]">
+                  Your Journey to Financial Freedom Starts Here
+                </h3>
+              </div>
               <span className="lg:hidden text-xs font-mono-num text-[#1f3dff] font-bold">
                 Swipe →
               </span>
-            </div>
+            </motion.div>
 
             <div className="flex lg:grid lg:grid-cols-4 gap-4 overflow-x-auto lg:overflow-visible snap-x snap-mandatory no-scrollbar pb-2">
-              {steps.map((item) => (
-                <div
+              {steps.map((item, idx) => (
+                <motion.div
                   key={item.step}
-                  className="tile-box min-w-[78%] sm:min-w-[46%] lg:min-w-0 snap-start p-5 flex flex-col justify-between shrink-0"
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{ duration: 0.4, delay: idx * 0.08 }}
+                  className="tile-box min-w-[82%] sm:min-w-[48%] lg:min-w-0 snap-start p-5 sm:p-6 flex flex-col justify-between shrink-0"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="font-mono-num text-xs font-bold text-[#8c8c87]">
-                        {item.step}
-                      </span>
-                      <span className="text-[10px] font-mono-num font-bold bg-white border border-[#141414] px-2.5 py-0.5 rounded-full">
-                        {item.pill}
-                      </span>
-                    </div>
-                    <h3 className="font-display text-lg font-bold text-[#141414]">
+                    <span className="inline-block font-mono-num text-[11px] font-extrabold tracking-wider text-[#1f3dff] uppercase">
+                      {item.step}
+                    </span>
+                    <h4 className="font-display text-lg sm:text-xl font-extrabold text-[#141414] mt-3 leading-snug">
                       {item.title}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#6b6b66] mt-2 leading-relaxed">
+                    </h4>
+                    <p className="text-xs sm:text-sm font-medium text-[#52524e] mt-2.5 leading-relaxed">
                       {item.desc}
                     </p>
                   </div>
-                </div>
+                  <div className="mt-5 pt-3 border-t border-[#e8e8e4]">
+                    <span className="inline-block text-[10px] font-mono-num font-bold bg-white border border-[#141414] px-2.5 py-0.5 rounded-full text-[#141414]">
+                      {item.pill}
+                    </span>
+                  </div>
+                </motion.div>
               ))}
             </div>
           </div>

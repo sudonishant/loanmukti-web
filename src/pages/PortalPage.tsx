@@ -46,6 +46,13 @@ const STAGE_LABELS = [
   'Official NOC & Case Closed',
 ];
 
+const PROFESSION_OPTIONS = [
+  'Private Company Employee',
+  'Government Employee',
+  'Small Business',
+  'Business with more than 10 employees',
+] as const;
+
 export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'chat' | 'security'>('overview');
   const [cases, setCases] = useState<DebtCase[]>([]);
@@ -54,16 +61,22 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   const [chatInput, setChatInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [showEnroll, setShowEnroll] = useState(false);
+  const [borrowerName, setBorrowerName] = useState(session?.name || '');
+  const [contactPhone, setContactPhone] = useState(session?.phone || '');
+  const [alternatePhone, setAlternatePhone] = useState('');
+  const [emailId, setEmailId] = useState(session?.email || (session?.identifier?.includes('@') ? session.identifier : ''));
   const [city, setCity] = useState(session?.city || '');
+  const [profession, setProfession] = useState<string>(PROFESSION_OPTIONS[0]);
+  const [recoveryHarassment, setRecoveryHarassment] = useState<'Yes' | 'No'>(
+    session?.harassmentActive ? 'Yes' : 'No'
+  );
   const [debtAmount, setDebtAmount] = useState(session?.approxDebt || 650000);
   const [missedEmis, setMissedEmis] = useState(session?.harassmentActive ? 2 : 1);
   const [loanTypes, setLoanTypes] = useState(session?.loanTypes || 'Credit Cards & Personal Loan');
-  const [lenders, setLenders] = useState('');
   const [monthlyIncome, setMonthlyIncome] = useState(45000);
-  const [settlementBudget, setSettlementBudget] = useState(250000);
   const [cibilScore, setCibilScore] = useState(640);
   const [hardshipReason, setHardshipReason] = useState('');
-  const [harassmentNotes, setHarassmentNotes] = useState('');
+  const [queries, setQueries] = useState('');
   const [saving, setSaving] = useState(false);
   const [receiptCase, setReceiptCase] = useState<DebtCase | null>(null);
   const [editingDetails, setEditingDetails] = useState(false);
@@ -109,22 +122,25 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
     e.preventDefault();
     if (!session) return;
     setSaving(true);
+    const cleanPhone = contactPhone.trim() || session.phone || session.identifier;
+    const cleanEmail = emailId.trim().toLowerCase() || session.email;
     const res = await createCaseRequest({
       ownerUid: session.uid,
-      borrowerName: session.name,
-      contact: session.phone || session.identifier,
-      email: session.email,
-      phone: session.phone,
-      city: city || 'India',
+      borrowerName: borrowerName.trim() || session.name,
+      contact: cleanPhone,
+      email: cleanEmail,
+      phone: cleanPhone,
+      alternatePhone: alternatePhone.trim() || undefined,
+      city: city.trim() || 'India',
+      profession,
+      recoveryHarassment,
+      queries: queries.trim() || undefined,
       debtAmount,
       missedEmis,
       loanTypes,
-      lenders: lenders || undefined,
       monthlyIncome,
-      settlementBudget,
       cibilScore,
-      hardshipReason: hardshipReason || undefined,
-      harassmentNotes: harassmentNotes || undefined,
+      hardshipReason: hardshipReason.trim() || undefined,
     });
     setSaving(false);
     if (res.ok && res.caseItem) {
@@ -139,16 +155,20 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   const startUserEdit = () => {
     if (!selectedCase) return;
     setUserDraft({
+      borrowerName: selectedCase.borrowerName,
+      phone: selectedCase.phone || selectedCase.contact,
+      alternatePhone: selectedCase.alternatePhone || '',
+      email: selectedCase.email || '',
       city: selectedCase.city,
+      profession: selectedCase.profession || PROFESSION_OPTIONS[0],
+      recoveryHarassment: selectedCase.recoveryHarassment || 'No',
       debtAmount: selectedCase.debtAmount,
       missedEmis: selectedCase.missedEmis,
       loanTypes: selectedCase.loanTypes,
-      lenders: selectedCase.lenders || '',
       monthlyIncome: selectedCase.monthlyIncome ?? 0,
-      settlementBudget: selectedCase.settlementBudget ?? 0,
       cibilScore: selectedCase.cibilScore ?? 640,
       hardshipReason: selectedCase.hardshipReason || '',
-      harassmentNotes: selectedCase.harassmentNotes || '',
+      queries: selectedCase.queries || '',
     });
     setEditingDetails(true);
   };
@@ -365,6 +385,49 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
               <div>
+                <label className="block text-xs font-bold mb-1">Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={borrowerName}
+                  onChange={(e) => setBorrowerName(e.target.value)}
+                  placeholder="Full Name"
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Contact No. *</label>
+                <input
+                  type="tel"
+                  required
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                  placeholder="+91 9876543210"
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Alternate Phone Number</label>
+                <input
+                  type="tel"
+                  value={alternatePhone}
+                  onChange={(e) => setAlternatePhone(e.target.value)}
+                  placeholder="Optional backup number"
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Email Id *</label>
+                <input
+                  type="email"
+                  required
+                  value={emailId}
+                  onChange={(e) => setEmailId(e.target.value)}
+                  placeholder="you@gmail.com"
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
+                />
+              </div>
+              <div>
                 <label className="block text-xs font-bold mb-1">City *</label>
                 <input
                   type="text"
@@ -374,6 +437,20 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   placeholder="e.g., Pune"
                   className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Profession *</label>
+                <select
+                  value={profession}
+                  onChange={(e) => setProfession(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm bg-white outline-none"
+                >
+                  {PROFESSION_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1">Total Unsecured Debt (₹) *</label>
@@ -407,16 +484,6 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">Banks / Loan Apps</label>
-                <input
-                  type="text"
-                  value={lenders}
-                  onChange={(e) => setLenders(e.target.value)}
-                  placeholder="HDFC, ICICI, KreditBee..."
-                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
-                />
-              </div>
-              <div>
                 <label className="block text-xs font-bold mb-1">Monthly Income (₹)</label>
                 <input
                   type="number"
@@ -424,17 +491,6 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   step={1000}
                   value={monthlyIncome}
                   onChange={(e) => setMonthlyIncome(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">Settlement Budget (₹)</label>
-                <input
-                  type="number"
-                  min={0}
-                  step={10000}
-                  value={settlementBudget}
-                  onChange={(e) => setSettlementBudget(Number(e.target.value))}
                   className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
                 />
               </div>
@@ -449,6 +505,27 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm font-mono-num outline-none"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Recovery Harassment *</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['Yes', 'No'] as const).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setRecoveryHarassment(opt)}
+                      className={`py-2 rounded-xl text-xs font-bold border-2 transition cursor-pointer ${
+                        recoveryHarassment === opt
+                          ? opt === 'Yes'
+                            ? 'bg-[#ffd0e1] border-[#141414] text-[#141414]'
+                            : 'bg-[#AADF37] border-[#141414] text-[#141414]'
+                          : 'bg-[#fafaf9] border-[#e8e8e4] text-[#6b6b66]'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold mb-1">Financial Hardship Reason</label>
                 <input
@@ -460,12 +537,12 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold mb-1">Recovery Harassment / Call Notes</label>
+                <label className="block text-xs font-bold mb-1">Queries (if any)</label>
                 <input
                   type="text"
-                  value={harassmentNotes}
-                  onChange={(e) => setHarassmentNotes(e.target.value)}
-                  placeholder="Agent numbers, abusive calls, home visit threats..."
+                  value={queries}
+                  onChange={(e) => setQueries(e.target.value)}
+                  placeholder="Any specific legal or settlement question..."
                   className="w-full px-3.5 py-2 rounded-xl border-2 border-[#e8e8e4] focus:border-[#141414] text-sm outline-none"
                 />
               </div>
@@ -567,6 +644,42 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                 {editingDetails ? (
                   <form onSubmit={handleSaveUserDetails} className="grid sm:grid-cols-2 gap-3 pt-2">
                     <div>
+                      <label className="block text-[11px] font-bold mb-1">Name</label>
+                      <input
+                        type="text"
+                        value={userDraft.borrowerName || ''}
+                        onChange={(e) => setUserDraft({ ...userDraft, borrowerName: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">Contact No.</label>
+                      <input
+                        type="tel"
+                        value={userDraft.phone || ''}
+                        onChange={(e) => setUserDraft({ ...userDraft, phone: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs font-mono-num bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">Alternate Phone Number</label>
+                      <input
+                        type="tel"
+                        value={userDraft.alternatePhone || ''}
+                        onChange={(e) => setUserDraft({ ...userDraft, alternatePhone: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs font-mono-num bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">Email Id</label>
+                      <input
+                        type="email"
+                        value={userDraft.email || ''}
+                        onChange={(e) => setUserDraft({ ...userDraft, email: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs bg-white"
+                      />
+                    </div>
+                    <div>
                       <label className="block text-[11px] font-bold mb-1">City</label>
                       <input
                         type="text"
@@ -574,6 +687,20 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                         onChange={(e) => setUserDraft({ ...userDraft, city: e.target.value })}
                         className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs bg-white"
                       />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">Profession</label>
+                      <select
+                        value={userDraft.profession || PROFESSION_OPTIONS[0]}
+                        onChange={(e) => setUserDraft({ ...userDraft, profession: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs bg-white"
+                      >
+                        {PROFESSION_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold mb-1">Total Debt (₹)</label>
@@ -594,24 +721,19 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold mb-1">Settlement Budget (₹)</label>
-                      <input
-                        type="number"
-                        value={userDraft.settlementBudget ?? 0}
-                        onChange={(e) => setUserDraft({ ...userDraft, settlementBudget: Number(e.target.value) })}
-                        className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs font-mono-num bg-white"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-bold mb-1">Banks / Loan Apps</label>
-                      <input
-                        type="text"
-                        value={userDraft.lenders || ''}
-                        onChange={(e) => setUserDraft({ ...userDraft, lenders: e.target.value })}
+                      <label className="block text-[11px] font-bold mb-1">Recovery Harassment</label>
+                      <select
+                        value={userDraft.recoveryHarassment || 'No'}
+                        onChange={(e) =>
+                          setUserDraft({ ...userDraft, recoveryHarassment: e.target.value as 'Yes' | 'No' })
+                        }
                         className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs bg-white"
-                      />
+                      >
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                      </select>
                     </div>
-                    <div className="sm:col-span-2">
+                    <div>
                       <label className="block text-[11px] font-bold mb-1">Hardship Reason</label>
                       <input
                         type="text"
@@ -621,11 +743,11 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-bold mb-1">Harassment / Recovery Call Log</label>
+                      <label className="block text-[11px] font-bold mb-1">Queries (if any)</label>
                       <input
                         type="text"
-                        value={userDraft.harassmentNotes || ''}
-                        onChange={(e) => setUserDraft({ ...userDraft, harassmentNotes: e.target.value })}
+                        value={userDraft.queries || ''}
+                        onChange={(e) => setUserDraft({ ...userDraft, queries: e.target.value })}
                         className="w-full px-3 py-1.5 rounded-xl border border-[#141414] text-xs bg-white"
                       />
                     </div>
@@ -641,13 +763,20 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
                   </form>
                 ) : (
                   <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
-                    <div><span className="text-[#6b6b66]">Lenders:</span> <strong>{selectedCase.lenders || 'Not added yet'}</strong></div>
-                    <div><span className="text-[#6b6b66]">Assigned Advisor:</span> <strong>{selectedCase.assignedCounselor || 'Paras Kumar'}</strong></div>
+                    <div><span className="text-[#6b6b66]">Name:</span> <strong>{selectedCase.borrowerName}</strong></div>
+                    <div><span className="text-[#6b6b66]">Contact No.:</span> <strong className="font-mono-num">{selectedCase.phone || selectedCase.contact}</strong></div>
+                    <div><span className="text-[#6b6b66]">Alternate Phone:</span> <strong className="font-mono-num">{selectedCase.alternatePhone || '—'}</strong></div>
+                    <div><span className="text-[#6b6b66]">Email Id:</span> <strong>{selectedCase.email || session.email || '—'}</strong></div>
+                    <div><span className="text-[#6b6b66]">Profession:</span> <strong>{selectedCase.profession || '—'}</strong></div>
+                    <div><span className="text-[#6b6b66]">Recovery Harassment:</span> <strong className={selectedCase.recoveryHarassment === 'Yes' ? 'text-[#e5484d]' : 'text-[#1aa451]'}>{selectedCase.recoveryHarassment || '—'}</strong></div>
                     <div><span className="text-[#6b6b66]">Monthly Income:</span> <strong className="font-mono-num">{selectedCase.monthlyIncome ? `₹${selectedCase.monthlyIncome.toLocaleString('en-IN')}` : '—'}</strong></div>
-                    <div><span className="text-[#6b6b66]">Settlement Budget:</span> <strong className="font-mono-num">{selectedCase.settlementBudget ? `₹${selectedCase.settlementBudget.toLocaleString('en-IN')}` : '—'}</strong></div>
                     <div><span className="text-[#6b6b66]">CIBIL Score:</span> <strong className="font-mono-num">{selectedCase.cibilScore || '—'}</strong></div>
+                    <div><span className="text-[#6b6b66]">Assigned Advisor:</span> <strong>{selectedCase.assignedCounselor || 'Paras Kumar'}</strong></div>
                     <div><span className="text-[#6b6b66]">RBI Ticket:</span> <strong className="font-mono-num text-[#1f3dff]">{selectedCase.rbiTicketId || 'Pending'}</strong></div>
-                    <div className="sm:col-span-2"><span className="text-[#6b6b66]">Hardship:</span> <strong>{selectedCase.hardshipReason || '—'}</strong></div>
+                    <div className="sm:col-span-2"><span className="text-[#6b6b66]">Hardship Reason:</span> <strong>{selectedCase.hardshipReason || '—'}</strong></div>
+                    {selectedCase.queries && (
+                      <div className="sm:col-span-2"><span className="text-[#6b6b66]">Queries:</span> <strong>{selectedCase.queries}</strong></div>
+                    )}
                     {selectedCase.nextActionTitle && (
                       <div className="sm:col-span-2 bg-[#eef1ff] rounded-xl px-3 py-2 text-[#1f3dff]">
                         <strong>Next Milestone:</strong> {selectedCase.nextActionTitle}

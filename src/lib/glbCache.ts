@@ -2,10 +2,10 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 export const STORY_3D_MODEL_URLS = [
   '/models/father_male/The_Airline_Pilot.glb',
-  '/models/borrower/The_Resort_Guest.glb',
-  '/models/advocate/The_Corporate_High-Flier.glb',
   '/models/agent/The_Bodyguard.glb',
+  '/models/advocate/The_Corporate_High-Flier.glb',
   '/models/wife/The_Female_Executive.glb',
+  '/models/borrower/The_Resort_Guest.glb',
 ] as const;
 
 const CACHE_NAME = 'loanmukti-3d-models-v2';
@@ -79,8 +79,8 @@ export function loadCachedGLTF(url: string): Promise<GLTF> {
 let preloadedStarted = false;
 
 /**
- * Quietly warms CacheStorage first (zero main-thread block), then parses models
- * one-by-one during idle slices so scrolling remains completely smooth.
+ * Quietly saves raw GLB binaries into persistent browser CacheStorage
+ * in sequential idle slices — ZERO heavy 3D parsing until the 3D scene mounts.
  */
 export function preloadAll3DModels(): void {
   if (preloadedStarted) return;
@@ -88,27 +88,21 @@ export function preloadAll3DModels(): void {
 
   const run = async () => {
     await cleanLegacyCaches();
-    // 1. Download all buffers into persistent CacheStorage in parallel (off main thread)
-    await Promise.all(
-      STORY_3D_MODEL_URLS.map((url) => fetchModelBuffer(url).catch(() => undefined))
-    );
-    // 2. Parse into GLTF scene templates sequentially with generous idle yield
+    // Fetch into CacheStorage sequentially so slow connections & Hero animations never stutter
     for (const url of STORY_3D_MODEL_URLS) {
-      if (!parsedCache.has(url)) {
-        try {
-          await loadCachedGLTF(url);
-        } catch {
-          // continue
-        }
-        await new Promise((r) => setTimeout(r, 220));
+      try {
+        await fetchModelBuffer(url);
+      } catch {
+        // ignore
       }
+      await new Promise((r) => setTimeout(r, 250));
     }
   };
 
   if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
     (window as unknown as { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void })
-      .requestIdleCallback(() => void run(), { timeout: 3000 });
+      .requestIdleCallback(() => void run(), { timeout: 4000 });
   } else {
-    setTimeout(() => void run(), 1400);
+    setTimeout(() => void run(), 2200);
   }
 }
