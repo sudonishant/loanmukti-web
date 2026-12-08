@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ShieldCheck,
@@ -15,6 +15,7 @@ import {
   Sparkles,
   UserPlus,
   LogIn,
+  AlertTriangle,
 } from 'lucide-react';
 import { isValidEmail, isValidIndianPhone, sanitizeText } from '../lib/security';
 import {
@@ -27,7 +28,9 @@ import { trackEvent } from '../lib/analytics';
 
 interface LoginPageProps {
   onLoginSuccess: (session: AuthSession) => void;
+  activeSession?: AuthSession | null;
   activeAdminSession?: AuthSession | null;
+  onLogout?: () => void;
 }
 
 function formatNameFromEmail(email: string): string {
@@ -51,10 +54,15 @@ const LOAN_TYPE_OPTIONS = [
 
 export const LoginPage: React.FC<LoginPageProps> = ({
   onLoginSuccess,
+  activeSession,
   activeAdminSession,
+  onLogout,
 }) => {
   const navigate = useNavigate();
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [searchParams] = useSearchParams();
+  const redirectTimerRef = useRef<number | null>(null);
+  const initialMode = searchParams.get('mode') === 'signup' ? 'signup' : 'signin';
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>(initialMode);
   const [step, setStep] = useState<'form' | 'otp'>('form');
 
   // Shared
@@ -73,7 +81,26 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [warningNotice, setWarningNotice] = useState('');
   const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    const modeParam = searchParams.get('mode');
+    if (modeParam === 'signup' || modeParam === 'signin') {
+      setAuthMode(modeParam);
+      setStep('form');
+      setOtp('');
+      setError('');
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -82,15 +109,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   }, [cooldown]);
 
   const switchMode = (mode: 'signin' | 'signup') => {
+    if (redirectTimerRef.current !== null) {
+      window.clearTimeout(redirectTimerRef.current);
+      redirectTimerRef.current = null;
+    }
     setAuthMode(mode);
     setStep('form');
     setOtp('');
     setError('');
+    setWarningNotice('');
+    navigate(`/login?mode=${mode}`, { replace: true });
   };
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setWarningNotice('');
 
     const cleanEmail = email.trim().toLowerCase();
     if (!isValidEmail(cleanEmail)) {
@@ -120,8 +154,51 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         : formatNameFromEmail(cleanEmail);
 
     setLoading(true);
-    const res = await sendOtpRequest(cleanEmail, 'user', displayName);
+    const res = await sendOtpRequest(cleanEmail, 'user', displayName, {
+      mode: authMode,
+      phone: authMode === 'signup' ? phone.trim() : undefined,
+    });
     setLoading(false);
+
+    if (res.code === 'ACCOUNT_EXISTS' || (authMode === 'signup' && res.accountExists && !res.ok)) {
+      const targetEmail = res.existingEmail || cleanEmail;
+      setWarningNotice(
+        `Existing user detected${res.knownName ? ` (${res.knownName})` : ''}! This account is already registered — please log in instead. Redirecting to the Login page...`
+      );
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+      redirectTimerRef.current = window.setTimeout(() => {
+        setEmail(targetEmail);
+        setAuthMode('signin');
+        setStep('form');
+        setOtp('');
+        setError('');
+        setWarningNotice(
+          'Your account already exists! Click "Send 6-Digit Sign In OTP" below to log in.'
+        );
+        navigate('/login?mode=signin', { replace: true });
+      }, 1500);
+      return;
+    }
+
+    if (res.code === 'ACCOUNT_NOT_FOUND') {
+      setWarningNotice(
+        `No existing account found for ${cleanEmail}. Redirecting to New User Sign Up...`
+      );
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+      redirectTimerRef.current = window.setTimeout(() => {
+        setAuthMode('signup');
+        setStep('form');
+        setOtp('');
+        setError('');
+        setWarningNotice('New to LoanMukti? Complete the registration form below to get started.');
+        navigate('/login?mode=signup', { replace: true });
+      }, 1500);
+      return;
+    }
 
     if (!res.ok || !res.challengeToken) {
       setError(res.error || 'Could not send Email OTP. Please try again.');
@@ -279,6 +356,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           animate={{ opacity: 1, y: 0 }}
           className="lg:col-span-7 ink-card p-6 sm:p-10 space-y-6"
         >
+          {activeSession && (
+            <div className="rounded-2xl border-2 border-[#141414] bg-[#e9f8d0] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[#141414]">
+                You are already logged in as <strong>{activeSession.name}</strong>.
+              </span>
+              <div className="flex items-center gap-3 shrink-0">
+                <Link
+                  to="/portal"
+                  className="font-mono-num font-bold underline text-[#1f3dff]"
+                >
+                  Open Portal →
+                </Link>
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="font-mono-num font-bold underline text-[#e5484d] cursor-pointer"
+                  >
+                    Sign Out
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {activeAdminSession && (
             <div className="rounded-2xl border-2 border-[#141414] bg-[#fff4d6] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-[#141414]">
@@ -507,6 +609,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 </>
               )}
 
+              {warningNotice && (
+                <div className="text-xs font-semibold text-[#7c2d12] bg-[#fff4d6] border-2 border-[#f59e0b] px-3.5 py-3 rounded-xl flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-[#d97706] shrink-0 mt-0.5" />
+                  <span>{warningNotice}</span>
+                </div>
+              )}
+
               {error && (
                 <p className="text-xs font-semibold text-[#e5484d] bg-[#ffd0e1]/60 border border-[#e5484d]/30 px-3.5 py-2.5 rounded-xl">
                   {error}
@@ -586,6 +695,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   />
                 </div>
               </div>
+
+              {warningNotice && (
+                <div className="text-xs font-semibold text-[#7c2d12] bg-[#fff4d6] border-2 border-[#f59e0b] px-3.5 py-3 rounded-xl flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-[#d97706] shrink-0 mt-0.5" />
+                  <span>{warningNotice}</span>
+                </div>
+              )}
 
               {error && (
                 <p className="text-xs font-semibold text-[#e5484d] bg-[#ffd0e1]/60 border border-[#e5484d]/30 px-3.5 py-2.5 rounded-xl">

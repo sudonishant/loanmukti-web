@@ -305,7 +305,7 @@ export const Scroll3DStory: React.FC = () => {
       metalness: 0.8,
     });
     const shieldRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.06, 18, 64), shieldMat);
-    shieldRing.position.set(0, 1.15, 0.9);
+    shieldRing.position.set(0, camParams.isPortrait ? 1.12 : 0.94, 0.9);
     scene.add(shieldRing);
 
     const rigs: {
@@ -547,8 +547,9 @@ export const Scroll3DStory: React.FC = () => {
       shieldRing.visible = ringOpacity > 0.01;
       if (shieldRing.visible) {
         shieldMat.opacity = ringOpacity;
-        const ringBaseScale = camParams.isPortrait ? 0.58 : 0.7;
-        shieldRing.scale.setScalar(ringBaseScale + shieldPhase * 0.45);
+        shieldRing.position.y = camParams.isPortrait ? 1.12 : 0.94;
+        const ringBaseScale = camParams.isPortrait ? 0.58 : 0.62;
+        shieldRing.scale.setScalar(ringBaseScale + shieldPhase * (camParams.isPortrait ? 0.45 : 0.36));
         shieldRing.rotation.z = t * 0.9;
       }
 

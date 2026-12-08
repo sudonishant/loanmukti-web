@@ -244,7 +244,7 @@ export async function dbSetJson<T>(key: string, value: T): Promise<void> {
   const kv = getUpstashConfig();
   if (kv) {
     try {
-      await fetch(kv.url, {
+      const r = await fetch(kv.url, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${kv.token}`,
@@ -252,8 +252,11 @@ export async function dbSetJson<T>(key: string, value: T): Promise<void> {
         },
         body: JSON.stringify(['SET', key, serialized]),
       });
-    } catch {
-      // ignore
+      if (!r.ok) {
+        console.error(`Upstash KV SET failed for ${key}: HTTP ${r.status}`);
+      }
+    } catch (err) {
+      console.error(`Upstash KV SET network error for ${key}:`, err instanceof Error ? err.message : 'unknown');
     }
   }
 

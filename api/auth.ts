@@ -21,11 +21,35 @@ export interface UserAccount {
 }
 
 const ACCOUNTS_KEY = 'loanmukti_accounts';
+const CASES_KEY = 'loanmukti_cases';
+
+interface CaseLookupRecord {
+  borrowerName?: string;
+  contact?: string;
+  email?: string;
+  phone?: string;
+}
 
 const SECRET =
   process.env.AUTH_SECRET ||
   process.env.VITE_AUTH_SECRET ||
   'loanmukti-preview-hmac-secret-2026';
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizePhone10(value?: string): string {
+  if (!value) return '';
+  const digits = value.replace(/\D/g, '');
+  if (digits.length >= 10) return digits.slice(-10);
+  return digits;
+}
 
 interface OtpChallengePayload {
   identifier: string;
@@ -73,6 +97,8 @@ function createAdminCaptchaSvg(): { code: string; svgDataUri: string } {
 interface SessionPayload {
   identifier: string;
   name: string;
+  email?: string;
+  phone?: string;
   role: 'user' | 'admin';
   exp: number;
 }
@@ -283,11 +309,69 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   if (action === 'send-otp') {
     const rawIdentifier = String(body.identifier || '').trim().toLowerCase();
+    const rawPhone = body.phone ? String(body.phone).trim() : '';
+    const phone10 = normalizePhone10(rawPhone);
+    const mode = body.mode === 'signup' || body.mode === 'signin' ? body.mode : undefined;
     const userName = String(body.name || '').trim().slice(0, 60) || 'Borrower';
+    const safeHtmlName = escapeHtml(userName);
     const role: 'user' | 'admin' = body.role === 'admin' ? 'admin' : 'user';
 
     if (!rawIdentifier || rawIdentifier.length < 4) {
       return sendJson(res, 400, { ok: false, error: 'Valid phone number or email required.' });
+    }
+
+    const [accounts, existingCases] = await Promise.all([
+      dbGetJson<UserAccount[]>(ACCOUNTS_KEY, []),
+      dbGetJson<CaseLookupRecord[]>(CASES_KEY, []),
+    ]);
+
+    const matchedAccount = accounts.find((a) => {
+      const idMatch = a.identifier.toLowerCase() === rawIdentifier;
+      const emailMatch = a.email?.toLowerCase() === rawIdentifier;
+      const acctPhone10 = normalizePhone10(a.phone || (!a.identifier.includes('@') ? a.identifier : ''));
+      const phoneMatch = Boolean(phone10 && acctPhone10 && acctPhone10 === phone10);
+      return idMatch || emailMatch || phoneMatch;
+    });
+
+    const matchedCase = !matchedAccount
+      ? existingCases.find((c) => {
+          const idMatch = c.contact?.toLowerCase() === rawIdentifier;
+          const emailMatch = c.email?.toLowerCase() === rawIdentifier;
+          const casePhone10 = normalizePhone10(c.phone || (!c.contact?.includes('@') ? c.contact : ''));
+          const phoneMatch = Boolean(phone10 && casePhone10 && casePhone10 === phone10);
+          return idMatch || emailMatch || phoneMatch;
+        })
+      : undefined;
+
+    const existingEmail =
+      matchedAccount?.email ||
+      (matchedAccount?.identifier.includes('@') ? matchedAccount.identifier : undefined) ||
+      matchedCase?.email ||
+      (matchedCase?.contact?.includes('@') ? matchedCase.contact : undefined);
+
+    const knownName = matchedAccount?.name || matchedCase?.borrowerName;
+    const accountExists = Boolean(matchedAccount || matchedCase);
+
+    if (mode === 'signup' && accountExists) {
+      return sendJson(res, 409, {
+        ok: false,
+        code: 'ACCOUNT_EXISTS',
+        accountExists: true,
+        knownName,
+        existingEmail: existingEmail || rawIdentifier,
+        error:
+          'You already have a LoanMukti account with this email or mobile number. Redirecting you to the Sign In page...',
+      });
+    }
+
+    if (mode === 'signin' && !accountExists) {
+      return sendJson(res, 404, {
+        ok: false,
+        code: 'ACCOUNT_NOT_FOUND',
+        accountExists: false,
+        error:
+          'No registered account found for this email. Redirecting you to New User Sign Up...',
+      });
     }
 
     const otp = String(crypto.randomInt(100000, 999999));
@@ -323,7 +407,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   <body style="margin:0;padding:20px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#141414;">
     <div style="max-width:480px;margin:0 auto;padding:24px;border:1px solid #e5e5e5;border-radius:10px;">
       <p style="margin:0 0 12px;font-size:15px;font-weight:700;color:#141414;">LoanMukti Account Verification</p>
-      <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#333333;">Hi ${userName},</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#333333;">Hi ${safeHtmlName},</p>
       <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#333333;">
         Use this 6-digit verification code to sign in to your LoanMukti account:
       </p>
@@ -466,18 +550,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       });
     }
 
-    const accounts = await dbGetJson<UserAccount[]>(ACCOUNTS_KEY, []);
-    const existingAccount = accounts.find(
-      (a) => a.identifier.toLowerCase() === rawIdentifier || a.email?.toLowerCase() === rawIdentifier
-    );
-
     return sendJson(res, 200, {
       ok: true,
       challengeToken,
       expiresInSec: 300,
       deliveryMode: deliveryMethod,
-      accountExists: Boolean(existingAccount),
-      knownName: existingAccount?.name,
+      accountExists,
+      knownName,
     });
   }
 
@@ -526,12 +605,21 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       (a) => a.identifier.toLowerCase() === rawIdentifier || a.email?.toLowerCase() === rawIdentifier
     );
 
+    const resolvedEmail = body.email
+      ? String(body.email).trim().toLowerCase()
+      : existingAcct?.email || (rawIdentifier.includes('@') ? rawIdentifier : undefined);
+    const resolvedPhone = body.phone
+      ? String(body.phone).trim()
+      : existingAcct?.phone || (!rawIdentifier.includes('@') ? rawIdentifier : undefined);
+
     const sessionPayload: SessionPayload = {
       identifier: rawIdentifier,
       name:
         name ||
         existingAcct?.name ||
         (payload.role === 'admin' ? 'LoanMukti Admin' : rawIdentifier.split('@')[0] || 'Borrower'),
+      ...(resolvedEmail ? { email: resolvedEmail } : {}),
+      ...(resolvedPhone ? { phone: resolvedPhone } : {}),
       role: payload.role,
       exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
     };
@@ -542,8 +630,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const savedAcct = await recordAccountActivity({
       identifier: rawIdentifier,
       name: sessionPayload.name,
-      email: body.email ? String(body.email) : existingAcct?.email,
-      phone: body.phone ? String(body.phone) : existingAcct?.phone,
+      email: resolvedEmail,
+      phone: resolvedPhone,
       city: body.city ? String(body.city) : existingAcct?.city,
       approxDebt: body.approxDebt !== undefined ? Number(body.approxDebt) : existingAcct?.approxDebt,
       loanTypes: body.loanTypes ? String(body.loanTypes) : existingAcct?.loanTypes,

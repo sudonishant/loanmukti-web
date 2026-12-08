@@ -14,6 +14,9 @@ import {
   ShieldCheck,
   HeartHandshake,
   Gavel,
+  MessageCircle,
+  XCircle,
+  Scale,
 } from 'lucide-react';
 import { Hero3DVisual } from '../components/Hero3DVisual';
 import { BelowShieldCartoonScene } from '../components/Hero2DCartoon';
@@ -199,26 +202,41 @@ export const HomePage: React.FC = () => {
     },
   ];
 
+  const lenderEntities = [
+    'HDFC Bank',
+    'ICICI Bank',
+    'SBI Card',
+    'Axis Bank',
+    'Kotak Mahindra',
+    'IndusInd Bank',
+    'RBL Bank',
+    'Bajaj Finserv',
+    'KreditBee',
+    'Navi Finserv',
+    'MoneyView',
+    'Kissht / Instant Apps',
+  ];
+
   const faqs = [
     {
-      q: 'Kya LoanMukti loan deta hai?',
-      a: 'Nahi. LoanMukti ek debt resolution aur legal-tech consultancy hai. Hum naya loan nahi dete — hum aapko existing unsecured loans (credit cards, personal loans, loan apps) ko legally settle karne aur recovery harassment rokne mein madad karte hain.',
+      q: 'Does LoanMukti provide loans?',
+      a: 'No. LoanMukti is a debt resolution and legal-tech consultancy. We do not issue loans — we help borrowers legally resolve existing unsecured debts (credit cards, personal loans, loan apps) and enforce RBI rules against recovery harassment.',
     },
     {
-      q: 'Recovery agent harassment ya 8 AM–7 PM rule violation par kya karein?',
-      a: 'RBI Fair Practices guidelines ke mutabik recovery agents sirf subah 8 baje se shaam 7 baje ke beech call ya visit kar sakte hain, aur dhamki, gaali, ya family/contacts ko call karna strictly illegal hai. LoanMukti Tools mein aap free RBI Ombudsman Complaint PDF generate karke escalate kar sakte hain.',
+      q: 'What should I do if recovery agents violate the 8 AM–7 PM RBI rule or harass contacts?',
+      a: 'Under RBI Fair Practices guidelines, recovery agents may only call or visit between 8:00 AM and 7:00 PM, and threats, abuse, or contacting family/work numbers is strictly prohibited. You can generate an official RBI Ombudsman Complaint PDF inside LoanMukti Tools and activate our Legal Shield.',
     },
     {
-      q: 'Kya loan settlement (OTS) se CIBIL score par asar padta hai?',
-      a: 'Haan, One-Time Settlement (OTS) se aapka CIBIL score negatively impact hota hai aur report par "Settled" mark aata hai. Ye option un borrowers ke liye hai jo genuine financial hardship mein hain aur full EMI nahi bhar sakte.',
+      q: 'Does One-Time Settlement (OTS) impact my CIBIL score?',
+      a: 'Yes. Closing a loan via One-Time Settlement (OTS) marks the account as "Settled" on your credit report and temporarily lowers your CIBIL score. It is meant for borrowers facing genuine financial hardship who cannot sustain full EMIs.',
     },
     {
-      q: 'Bank ya credit card me One-Time Settlement (OTS) par kitna waiver milta hai?',
-      a: 'Genuine financial hardship cases mein banks aur NBFCs aksar 35% se 55% tak principal aur accumulated late penalty waiver par written OTS Letter aur official NOC issue karte hain.',
+      q: 'How much waiver is typically negotiated in a bank or credit card OTS?',
+      a: 'In verified hardship cases (job loss, medical emergency, business downturn), lenders commonly approve 35% to 55% principal and accumulated penal-interest waivers via formal written OTS letters and Closure NOCs.',
     },
     {
-      q: 'Kya mere documents aur PAN safe rahenge?',
-      a: 'Bilkul. Hamare free tools (RBI Complaint PDF aur CIBIL Analyzer) 100% aapke browser mein run hote hain, PAN automatically mask hota hai, aur DPDP Act 2023 ke rules follow kiye jaate hain.',
+      q: 'Will my PAN, CIBIL PDF, and financial documents stay confidential?',
+      a: 'Yes. Our free browser tools (CIBIL Analyzer & RBI Complaint PDF) run 100% locally in your browser with automatic PAN masking, and portal cases follow DPDP Act 2023 data isolation.',
     },
   ];
 
@@ -270,6 +288,42 @@ export const HomePage: React.FC = () => {
               RBI-aligned legal debt resolution &amp; anti-harassment shield across India.{' '}
               <span className="font-bold text-[#141414]">We do not provide loans.</span>
             </p>
+
+            {/* Primary Hero CTAs */}
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Link to="/login?mode=signup" className="btn-3d-blue px-6 py-3 text-xs sm:text-sm">
+                Start Free Case Review <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link to="/tools" className="btn-3d-light px-5 py-3 text-xs sm:text-sm">
+                Free CIBIL &amp; OTS Tools
+              </Link>
+              <a
+                href="https://wa.me/919263957364?text=Hello%20LoanMukti%2C%20I%20need%20confidential%20help%20with%20recovery%20harassment%20and%20debt%20waiver."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-3d-dark px-5 py-3 text-xs sm:text-sm"
+              >
+                <MessageCircle className="w-4 h-4 text-[#AADF37]" /> WhatsApp Legal Desk
+              </a>
+            </div>
+
+            {/* Trust Badges Strip */}
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1.5">
+              {[
+                'RBI Fair Practices Aligned',
+                'Advocate-Backed Notices',
+                'Pan-India Coverage',
+                'DPDP 2023 Confidential',
+              ].map((badge) => (
+                <span
+                  key={badge}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-[#141414]/25 text-[11px] font-mono-num font-bold text-[#141414] shadow-sm"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#1aa451]" />
+                  {badge}
+                </span>
+              ))}
+            </div>
           </motion.div>
 
           {/* Centerpiece Interactive 3D Legal Shield Card */}
@@ -402,6 +456,33 @@ export const HomePage: React.FC = () => {
             </motion.span>
           </motion.p>
         </motion.div>
+      </section>
+
+      {/* 2B. SUPPORTED BANKS, CREDIT CARDS & NBFC APPS COVERAGE STRIP */}
+      <section className="py-10 sm:py-12 px-4 sm:px-6 lg:px-8 border-y border-[#e8e8e4] bg-[#fafaf9]">
+        <div className="max-w-7xl mx-auto text-center space-y-5">
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono-num font-extrabold uppercase tracking-wider text-[#1f3dff]">
+              OTS NEGOTIATION &amp; HARASSMENT SHIELD COVERAGE
+            </span>
+            <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#141414]">
+              Handling Unsecured Loans, Credit Cards &amp; App Recovery Cases Across India
+            </h3>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+            {lenderEntities.map((entity) => (
+              <span
+                key={entity}
+                className="px-4 py-2 rounded-full bg-white border-2 border-[#141414] shadow-[0_3px_0_#141414] text-xs font-mono-num font-bold text-[#141414]"
+              >
+                {entity}
+              </span>
+            ))}
+          </div>
+          <p className="text-[11px] font-mono-num text-[#6b6b66]">
+            *Independent borrower representation — LoanMukti is not affiliated with or endorsed by any bank or NBFC listed above.
+          </p>
+        </div>
       </section>
 
       {/* 3. GROWTH & DEBT RELIEF ESTIMATOR (DECKERJ #f2f2f0 BENTO TILES) */}
@@ -717,6 +798,72 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
+      {/* 6B. BEFORE LOANMUKTI VS WITH LEGAL SHIELD COMPARISON */}
+      <section className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-[#fafaf9] border-t border-[#e8e8e4]">
+        <div className="max-w-6xl mx-auto space-y-8">
+          <div className="text-center max-w-2xl mx-auto space-y-2">
+            <span className="inline-block text-[11px] font-mono-num font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-[#dfe3ff] border border-[#141414] text-[#1f3dff]">
+              CLEAR PROTECTION CONTRAST
+            </span>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#141414]">
+              What Changes Once Your Legal Shield Activates
+            </h2>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
+            {/* Before Card */}
+            <div className="ink-card bg-white p-6 sm:p-8 space-y-4">
+              <div className="flex items-center justify-between border-b border-[#e8e8e4] pb-3">
+                <span className="font-display text-xl font-extrabold text-[#141414]">
+                  Facing Debt Alone
+                </span>
+                <span className="text-[10px] font-mono-num font-bold px-2.5 py-1 rounded-full bg-[#ffd0e1] border border-[#141414] text-[#141414]">
+                  WITHOUT SHIELD
+                </span>
+              </div>
+              <ul className="space-y-3 text-sm text-[#52524e]">
+                {[
+                  'Non-stop recovery calls before 8 AM, after 7 PM, or at workplace',
+                  'Panic from legal demand notices, arbitration threats & Sec 138 warnings',
+                  'Trapped paying 36–42% APR credit card minimum-dues every month',
+                  'Fear of unannounced home visits or contact-list harassment by loan apps',
+                ].map((pt) => (
+                  <li key={pt} className="flex items-start gap-2.5">
+                    <XCircle className="w-4 h-4 text-[#e5484d] shrink-0 mt-0.5" />
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* After Card */}
+            <div className="ink-card bg-[#eef1ff] p-6 sm:p-8 space-y-4 border-2 border-[#141414]">
+              <div className="flex items-center justify-between border-b border-[#141414]/15 pb-3">
+                <span className="font-display text-xl font-extrabold text-[#141414]">
+                  With LoanMukti Legal Shield
+                </span>
+                <span className="text-[10px] font-mono-num font-bold px-2.5 py-1 rounded-full bg-[#AADF37] border border-[#141414] text-[#141414]">
+                  PROTECTED BY LAW
+                </span>
+              </div>
+              <ul className="space-y-3 text-sm font-medium text-[#141414]">
+                {[
+                  'Paralegal call redirection & strict enforcement of RBI 8 AM–7 PM Fair Practices',
+                  'Advocate-guided replies for legal notices, arbitration & Ombudsman escalation',
+                  'Written One-Time Settlement (OTS) proposals targeting 35–55% waiver*',
+                  'Pay lender directly & collect official bank Settlement Letter + Closure NOC',
+                ].map((pt) => (
+                  <li key={pt} className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#1aa451] shrink-0 mt-0.5" />
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* 7. TESTIMONIALS */}
       <section className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-white border-t border-[#e8e8e4]">
         <div className="max-w-7xl mx-auto">
@@ -813,6 +960,32 @@ export const HomePage: React.FC = () => {
                   {item.label}
                 </Link>
               ))}
+            </div>
+          </div>
+
+          {/* Bottom High-Contrast Consultation CTA Card */}
+          <div className="mt-12 rounded-[30px] bg-[#141414] text-white border-2 border-[#141414] shadow-[0_6px_0_#1f3dff] p-7 sm:p-10 text-center space-y-5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#AADF37] text-[#141414] font-mono-num text-[11px] font-extrabold">
+              <Scale className="w-3.5 h-3.5" /> CONFIDENTIAL LEGAL SUPPORT
+            </span>
+            <h3 className="font-display text-2xl sm:text-4xl font-extrabold leading-tight">
+              Ready to Stop Harassment &amp; Plan Your Debt Waiver?
+            </h3>
+            <p className="text-xs sm:text-sm text-zinc-300 max-w-xl mx-auto leading-relaxed">
+              Enroll your case securely in 2 minutes, download free RBI escalation letters, or speak directly with our legal desk on WhatsApp.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <Link to="/login?mode=signup" className="btn-3d-blue px-6 py-3 text-xs sm:text-sm">
+                Start Free Case Review <ArrowRight className="w-4 h-4" />
+              </Link>
+              <a
+                href="https://wa.me/919263957364?text=Hello%20LoanMukti%2C%20I%20would%20like%20a%20confidential%20case%20review."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-3d-light px-6 py-3 text-xs sm:text-sm"
+              >
+                <MessageCircle className="w-4 h-4 text-[#1aa451]" /> Chat on WhatsApp
+              </a>
             </div>
           </div>
         </div>

@@ -294,20 +294,33 @@ export async function verifyFirebasePhoneOtp(params: {
 }
 
 // --- SERVERLESS EMAIL / TWILIO OTP ---
-export async function sendOtpRequest(identifier: string, role: 'user' | 'admin', name?: string) {
+export async function sendOtpRequest(
+  identifier: string,
+  role: 'user' | 'admin',
+  name?: string,
+  options?: { mode?: 'signin' | 'signup'; phone?: string }
+) {
   try {
     const res = await fetch('/api/auth?action=send-otp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, role, name }),
+      body: JSON.stringify({
+        identifier,
+        role,
+        name,
+        ...(options?.mode ? { mode: options.mode } : {}),
+        ...(options?.phone ? { phone: options.phone } : {}),
+      }),
     });
     if (res.headers.get('content-type')?.includes('application/json')) {
       return (await res.json()) as {
         ok: boolean;
+        code?: 'ACCOUNT_EXISTS' | 'ACCOUNT_NOT_FOUND';
         challengeToken?: string;
         deliveryMode?: string;
         accountExists?: boolean;
         knownName?: string;
+        existingEmail?: string;
         error?: string;
       };
     }
@@ -618,7 +631,12 @@ export async function fetchCases(contact?: string, ownerUid?: string): Promise<D
 
   try {
     const queryStr = contact ? `?contact=${encodeURIComponent(contact)}` : '';
-    const res = await fetch(`/api/cases${queryStr}`);
+    const token = contact ? getClientAuthToken() || getAdminAuthToken() : getAdminAuthToken();
+    const res = await fetch(`/api/cases${queryStr}`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
       const data = (await res.json()) as {
         ok: boolean;
@@ -746,9 +764,13 @@ export async function createCaseRequest(input: {
   }
 
   try {
+    const token = getAdminAuthToken() || getClientAuthToken();
     const res = await fetch('/api/cases', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify(input),
     });
     if (res.headers.get('content-type')?.includes('application/json')) {
@@ -865,7 +887,12 @@ export async function fetchCaseMessages(caseId: string): Promise<CaseMessage[]> 
   }
 
   try {
-    const res = await fetch(`/api/cases?action=messages&caseId=${encodeURIComponent(caseId)}`);
+    const token = getAdminAuthToken() || getClientAuthToken();
+    const res = await fetch(`/api/cases?action=messages&caseId=${encodeURIComponent(caseId)}`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
       const data = (await res.json()) as { ok: boolean; messages?: CaseMessage[] };
       if (data.ok && data.messages) {

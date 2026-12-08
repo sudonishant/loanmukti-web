@@ -193,7 +193,9 @@ export default function App() {
               element={
                 <LoginPage
                   onLoginSuccess={handleLoginSuccess}
+                  activeSession={session}
                   activeAdminSession={adminSession}
+                  onLogout={handleLogout}
                 />
               }
             />

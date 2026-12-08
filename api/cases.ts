@@ -11,8 +11,49 @@ const AUTH_SECRET =
 interface VerifiedToken {
   identifier: string;
   name: string;
+  email?: string;
+  phone?: string;
   role: 'user' | 'admin';
   exp: number;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizePhone10(value?: string): string {
+  if (!value) return '';
+  const digits = value.replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+
+function tokenMatchesContact(token: VerifiedToken, value?: string): boolean {
+  if (!value) return false;
+  const target = value.trim().toLowerCase();
+  if (!target) return false;
+  const candidates = [token.identifier, token.email, token.phone]
+    .filter((v): v is string => Boolean(v))
+    .map((v) => v.trim().toLowerCase());
+  if (candidates.includes(target)) return true;
+
+  const target10 = normalizePhone10(target);
+  if (target10.length === 10) {
+    return candidates.some((c) => normalizePhone10(c) === target10);
+  }
+  return false;
+}
+
+function tokenOwnsCase(token: VerifiedToken, c: DebtCase): boolean {
+  return (
+    tokenMatchesContact(token, c.contact) ||
+    tokenMatchesContact(token, c.email) ||
+    tokenMatchesContact(token, c.phone)
+  );
 }
 
 function verifyBearerToken(req: IncomingMessage): VerifiedToken | null {
@@ -25,7 +66,9 @@ function verifyBearerToken(req: IncomingMessage): VerifiedToken | null {
     .createHmac('sha256', AUTH_SECRET)
     .update(encoded)
     .digest('base64url');
-  if (sig !== expectedSig) return null;
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
   try {
     const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as VerifiedToken;
     if (typeof payload.exp !== 'number' || Date.now() >= payload.exp) return null;
@@ -225,6 +268,8 @@ async function sendCaseReceiptEmail(caseItem: DebtCase): Promise<boolean> {
   const recipient = (caseItem.email || (caseItem.contact.includes('@') ? caseItem.contact : '')).trim();
   if (!recipient || !recipient.includes('@')) return false;
 
+  const safeName = escapeHtml(caseItem.borrowerName);
+  const safeStatus = escapeHtml(caseItem.status);
   const subject = `LoanMukti Case Confirmation: #${caseItem.id}`;
   const text = `Hi ${caseItem.borrowerName},\n\nYour debt relief case has been registered with LoanMukti.\n\nCase ID: #${caseItem.id}\nTotal Debt: INR ${caseItem.debtAmount.toLocaleString('en-IN')}\nEstimated OTS Target: INR ${caseItem.otsTarget.toLocaleString('en-IN')}\nStatus: ${caseItem.status}\n\nYou can track updates and chat with your advisor in the Borrower Portal.\n\nRegards,\nLoanMukti Team`;
   const html = `<!doctype html>
@@ -232,12 +277,12 @@ async function sendCaseReceiptEmail(caseItem: DebtCase): Promise<boolean> {
   <body style="margin:0;padding:20px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#141414;">
     <div style="max-width:500px;margin:0 auto;padding:24px;border:1px solid #e5e5e5;border-radius:10px;">
       <p style="margin:0 0 10px;font-size:16px;font-weight:700;color:#141414;">Case Registration Confirmed</p>
-      <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#333333;">Hi ${caseItem.borrowerName}, your case has been registered.</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#333333;">Hi ${safeName}, your case has been registered.</p>
       <table width="100%" cellpadding="6" cellspacing="0" style="background:#f8f9fa;border:1px solid #e5e5e5;border-radius:8px;font-size:13px;margin-bottom:16px;">
-        <tr><td style="color:#666666;">Case ID</td><td style="font-weight:700;text-align:right;">#${caseItem.id}</td></tr>
+        <tr><td style="color:#666666;">Case ID</td><td style="font-weight:700;text-align:right;">#${escapeHtml(caseItem.id)}</td></tr>
         <tr><td style="color:#666666;">Enrolled Debt</td><td style="font-weight:700;text-align:right;">₹${caseItem.debtAmount.toLocaleString('en-IN')}</td></tr>
         <tr><td style="color:#666666;">Estimated OTS Target</td><td style="font-weight:700;text-align:right;color:#1aa451;">₹${caseItem.otsTarget.toLocaleString('en-IN')}</td></tr>
-        <tr><td style="color:#666666;">Current Status</td><td style="font-weight:700;text-align:right;">${caseItem.status}</td></tr>
+        <tr><td style="color:#666666;">Current Status</td><td style="font-weight:700;text-align:right;">${safeStatus}</td></tr>
       </table>
       <p style="margin:0;font-size:12px;color:#555555;">
         Sign in to your LoanMukti Borrower Portal anytime to view timeline updates and message your advisor.
@@ -489,6 +534,23 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return sendJson(res, 400, { ok: false, error: 'caseId is required.' });
     }
 
+    const isAdmin = verifyAdminHeader(req);
+    const userToken = verifyBearerToken(req);
+    const allCasesForAuth = await loadCases();
+    const targetCase = allCasesForAuth.find((c) => c.id === caseId);
+    const expectedDirectId = userToken
+      ? `USER-${userToken.identifier.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 24)}`
+      : '';
+    const isAuthorized =
+      isAdmin ||
+      (Boolean(userToken) &&
+        ((targetCase && tokenOwnsCase(userToken!, targetCase)) ||
+          (expectedDirectId && caseId === expectedDirectId)));
+
+    if (!isAuthorized) {
+      return sendJson(res, 401, { ok: false, error: 'Authorization required for case messages.' });
+    }
+
     if (req.method === 'GET') {
       const list = await loadMessages(caseId);
       return sendJson(res, 200, { ok: true, messages: list });
@@ -501,7 +563,6 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return sendJson(res, 400, { ok: false, error: 'Message text is required.' });
       }
 
-      const isAdmin = verifyAdminHeader(req);
       const requestedCounselor = body.sender === 'counselor' || body.sender === 'admin';
       const sender: 'user' | 'counselor' = isAdmin && requestedCounselor ? 'counselor' : 'user';
       const senderName = String(
@@ -531,20 +592,39 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   if (req.method === 'GET') {
     const contact = url.searchParams.get('contact')?.trim().toLowerCase();
+    const isAdmin = verifyAdminHeader(req);
+    const userToken = verifyBearerToken(req);
     const storageMode = getStorageMode();
+
     if (contact) {
-      const matched = cases.filter(
-        (c) =>
-          c.contact.toLowerCase() === contact ||
-          (c.email && c.email.toLowerCase() === contact) ||
-          (c.phone && c.phone.toLowerCase() === contact)
-      );
+      if (!isAdmin && (!userToken || !tokenMatchesContact(userToken, contact))) {
+        return sendJson(res, 401, { ok: false, error: 'Authorization required for this account.' });
+      }
+      const matched = cases.filter((c) => {
+        if (isAdmin) {
+          return (
+            c.contact.toLowerCase() === contact ||
+            (c.email && c.email.toLowerCase() === contact) ||
+            (c.phone && c.phone.toLowerCase() === contact)
+          );
+        }
+        return userToken ? tokenOwnsCase(userToken, c) : false;
+      });
       return sendJson(res, 200, { ok: true, storageMode, cases: matched });
+    }
+
+    if (!isAdmin) {
+      return sendJson(res, 401, { ok: false, error: 'Admin authorization required.' });
     }
     return sendJson(res, 200, { ok: true, storageMode, cases });
   }
 
   if (req.method === 'POST') {
+    const isAdmin = verifyAdminHeader(req);
+    const userToken = verifyBearerToken(req);
+    if (!isAdmin && !userToken) {
+      return sendJson(res, 401, { ok: false, error: 'Sign in with OTP before enrolling a case.' });
+    }
     const body = await readBody(req);
     const borrowerName = String(body.borrowerName || '').trim().slice(0, 60);
     const contact = String(body.contact || '').trim().slice(0, 80);
@@ -594,8 +674,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         ? Math.max(0, Number(body.otsTarget))
         : Math.round(debtAmount * 0.48);
 
+    let generatedId = `LM-${crypto.randomInt(10000, 99999)}`;
+    while (cases.some((c) => c.id === generatedId)) {
+      generatedId = `LM-${crypto.randomInt(10000, 99999)}`;
+    }
+
     const newCase: DebtCase = {
-      id: `LM-${Math.floor(9050 + Math.random() * 900)}`,
+      id: generatedId,
       ...(body.ownerUid ? { ownerUid: String(body.ownerUid).slice(0, 80) } : {}),
       borrowerName,
       contact,
@@ -648,11 +733,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     const existing = cases[idx];
-    const isOwner =
-      Boolean(userToken) &&
-      (existing.contact.toLowerCase() === userToken!.identifier.toLowerCase() ||
-        existing.email?.toLowerCase() === userToken!.identifier.toLowerCase() ||
-        existing.phone?.toLowerCase() === userToken!.identifier.toLowerCase());
+    const isOwner = Boolean(userToken) && tokenOwnsCase(userToken!, existing);
 
     if (!isAdmin && !isOwner) {
       return sendJson(res, 401, { ok: false, error: 'Authorization required to update this case.' });
