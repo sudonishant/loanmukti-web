@@ -1,6 +1,7 @@
 import {
   RecaptchaVerifier,
   signInWithPhoneNumber,
+  signOut,
   type ConfirmationResult,
 } from 'firebase/auth';
 import {
@@ -28,6 +29,24 @@ import {
 } from './session';
 
 export { getSavedSession, saveSession, type AuthSession };
+
+function getClientAuthToken(): string | undefined {
+  return getSavedSession()?.token;
+}
+
+function getAdminAuthToken(): string | undefined {
+  return getSavedAdminSession()?.token;
+}
+
+export async function signOutClientAuthOnly(): Promise<void> {
+  if (firebaseAuth?.currentUser) {
+    try {
+      await signOut(firebaseAuth);
+    } catch {
+      // ignore
+    }
+  }
+}
 
 export interface DebtCase {
   id: string;
@@ -383,37 +402,105 @@ export async function verifyOtpRequest(params: {
   return { ok: false, error: 'Unable to verify OTP with server.' };
 }
 
-export async function adminPasswordLogin(password: string): Promise<{
+function createLocalFallbackCaptcha(): {
+  svgDataUri: string;
+  expectedLocal: string;
+} {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 5; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  const letters = code
+    .split('')
+    .map((ch, i) => {
+      const x = 22 + i * 32;
+      const y = 33 + Math.floor(Math.random() * 9 - 4);
+      const rot = Math.floor(Math.random() * 32 - 16);
+      const colors = ['#141414', '#1f3dff', '#0f5132', '#7c2d12'];
+      return `<text x="${x}" y="${y}" transform="rotate(${rot} ${x} ${y})" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="25" font-weight="800" fill="${colors[i % colors.length]}">${ch}</text>`;
+    })
+    .join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="184" height="48" viewBox="0 0 184 48"><rect width="184" height="48" rx="10" fill="#fafaf9"/><path d="M8 18 Q 92 38 176 16" stroke="#1f3dff" stroke-width="1.6" stroke-opacity="0.35" fill="none"/><path d="M10 34 Q 96 10 174 30" stroke="#141414" stroke-width="1.3" stroke-opacity="0.28" fill="none"/>${letters}</svg>`;
+  return {
+    expectedLocal: code,
+    svgDataUri: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
+  };
+}
+
+export async function fetchAdminCaptcha(): Promise<{
+  svgDataUri: string;
+  challengeToken?: string;
+  expectedLocal?: string;
+}> {
+  try {
+    const res = await fetch('/api/auth?action=admin-captcha', { cache: 'no-store' });
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+      const data = (await res.json()) as {
+        ok: boolean;
+        challengeToken?: string;
+        svgDataUri?: string;
+      };
+      if (data.ok && data.challengeToken && data.svgDataUri) {
+        return { challengeToken: data.challengeToken, svgDataUri: data.svgDataUri };
+      }
+    }
+  } catch {
+    // Fallback for local Vite preview without serverless API
+  }
+  return createLocalFallbackCaptcha();
+}
+
+export async function adminPasswordLogin(
+  password: string,
+  captcha?: { answer: string; challengeToken?: string; expectedLocal?: string }
+): Promise<{
   ok: boolean;
   user?: AuthSession;
   error?: string;
 }> {
+  const cleanAnswer = (captcha?.answer || '').trim().toUpperCase();
+  if (!cleanAnswer) {
+    return { ok: false, error: 'Please enter the security CAPTCHA code.' };
+  }
+
   try {
-    const res = await fetch('/api/auth?action=admin-login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    });
-    if (res.headers.get('content-type')?.includes('application/json')) {
-      const data = (await res.json()) as {
-        ok: boolean;
-        token?: string;
-        user?: { identifier: string; name: string; role: 'user' | 'admin' };
-        error?: string;
-      };
-      if (data.ok && data.user && data.token) {
-        const session: AuthSession = {
-          ...data.user,
-          token: data.token,
-          provider: 'otp-api',
+    if (captcha?.challengeToken) {
+      const res = await fetch('/api/auth?action=admin-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password,
+          captchaAnswer: cleanAnswer,
+          captchaToken: captcha.challengeToken,
+        }),
+      });
+      if (res.headers.get('content-type')?.includes('application/json')) {
+        const data = (await res.json()) as {
+          ok: boolean;
+          token?: string;
+          user?: { identifier: string; name: string; role: 'user' | 'admin' };
+          error?: string;
         };
-        saveAdminSession(session);
-        return { ok: true, user: session };
+        if (data.ok && data.user && data.token) {
+          const session: AuthSession = {
+            ...data.user,
+            token: data.token,
+            provider: 'otp-api',
+          };
+          saveAdminSession(session);
+          void signOutClientAuthOnly();
+          return { ok: true, user: session };
+        }
+        return { ok: false, error: data.error || 'Incorrect credentials.' };
       }
-      return { ok: false, error: data.error || 'Incorrect admin password.' };
     }
   } catch {
     // Fallback for local Vite dev without serverless API
+  }
+
+  if (captcha?.expectedLocal && cleanAnswer !== captcha.expectedLocal.toUpperCase()) {
+    return { ok: false, error: 'Incorrect security code. Please try again.' };
   }
 
   if (password === 'paras@2026') {
@@ -425,6 +512,7 @@ export async function adminPasswordLogin(password: string): Promise<{
       provider: 'otp-api',
     };
     saveAdminSession(session);
+    void signOutClientAuthOnly();
     void pingAccountActivity(session, false);
     return { ok: true, user: session };
   }
@@ -466,10 +554,10 @@ export async function fetchAccountsList(): Promise<{
   error?: string;
 }> {
   try {
-    const session = getSavedAdminSession() || getSavedSession();
+    const token = getAdminAuthToken();
     const res = await fetch('/api/auth?action=accounts', {
       headers: {
-        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
     if (res.headers.get('content-type')?.includes('application/json')) {
@@ -490,13 +578,13 @@ export async function fetchAccountsList(): Promise<{
 
 export async function deleteAccountRecord(identifier: string): Promise<{ ok: boolean }> {
   try {
-    const session = getSavedAdminSession() || getSavedSession();
+    const token = getAdminAuthToken();
     const res = await fetch(
       `/api/auth?action=accounts&identifier=${encodeURIComponent(identifier)}`,
       {
         method: 'DELETE',
         headers: {
-          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       }
     );
@@ -511,7 +599,7 @@ export async function deleteAccountRecord(identifier: string): Promise<{ ok: boo
 
 // --- CASES PERSISTENCE (CLOUD FIRESTORE + SERVERLESS API + LOCAL MERGE) ---
 export async function fetchCases(contact?: string, ownerUid?: string): Promise<DebtCase[]> {
-  if (isFirebaseConfigured && firestoreDb && firebaseAuth?.currentUser) {
+  if ((contact || ownerUid) && isFirebaseConfigured && firestoreDb && firebaseAuth?.currentUser) {
     try {
       const colRef = collection(firestoreDb, 'cases');
       const q = ownerUid
@@ -689,12 +777,13 @@ export async function createCaseRequest(input: {
 }
 
 export async function updateCaseRequest(
-  input: { id: string } & Partial<Omit<DebtCase, 'id' | 'updatedAt'>>
+  input: { id: string } & Partial<Omit<DebtCase, 'id' | 'updatedAt'>>,
+  authScope: 'user' | 'admin' = 'user'
 ): Promise<{ ok: boolean; caseItem?: DebtCase; error?: string }> {
   const updatedAt = new Date().toISOString();
   const { id, ...fields } = input;
 
-  if (isFirebaseConfigured && firestoreDb && firebaseAuth?.currentUser) {
+  if (authScope === 'user' && isFirebaseConfigured && firestoreDb && firebaseAuth?.currentUser) {
     try {
       await updateDoc(doc(firestoreDb, 'cases', id), {
         ...fields,
@@ -706,12 +795,12 @@ export async function updateCaseRequest(
   }
 
   try {
-    const session = getSavedAdminSession() || getSavedSession();
+    const token = authScope === 'admin' ? getAdminAuthToken() : getClientAuthToken();
     const res = await fetch('/api/cases', {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(input),
     });
@@ -743,11 +832,11 @@ export async function updateCaseRequest(
 
 export async function deleteCaseRequest(id: string): Promise<{ ok: boolean; error?: string }> {
   try {
-    const session = getSavedAdminSession() || getSavedSession();
+    const token = getAdminAuthToken();
     const res = await fetch(`/api/cases?id=${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: {
-        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
     if (res.headers.get('content-type')?.includes('application/json')) {
@@ -841,15 +930,12 @@ export async function sendCaseMessage(
   };
 
   try {
-    const session =
-      sender === 'counselor'
-        ? getSavedAdminSession() || getSavedSession()
-        : getSavedSession();
+    const token = sender === 'counselor' ? getAdminAuthToken() : getClientAuthToken();
     const res = await fetch(`/api/cases?action=messages&caseId=${encodeURIComponent(caseId)}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ senderName, text, sender }),
     });
@@ -889,13 +975,13 @@ export async function fetchAllChats(): Promise<{
   aiChats: AiChatSessionRecord[];
 }> {
   try {
-    const session = getSavedAdminSession() || getSavedSession();
+    const token = getAdminAuthToken();
     const res = await fetch('/api/cases?action=all-chats', {
       headers: {
-        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
-    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+    if (res.headers.get('content-type')?.includes('application/json')) {
       return (await res.json()) as {
         ok: boolean;
         storageMode?: StorageBackendMode;
@@ -943,10 +1029,10 @@ export async function saveAiChatHistory(params: {
 
 export async function exportBackendBackup(): Promise<Record<string, unknown> | null> {
   try {
-    const session = getSavedAdminSession() || getSavedSession();
+    const token = getAdminAuthToken();
     const res = await fetch('/api/cases?action=export-backup', {
       headers: {
-        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
@@ -962,12 +1048,12 @@ export async function importBackendBackup(
   payload: Record<string, unknown>
 ): Promise<{ ok: boolean; storageMode?: StorageBackendMode; error?: string }> {
   try {
-    const session = getSavedAdminSession() || getSavedSession();
+    const token = getAdminAuthToken();
     const res = await fetch('/api/cases?action=import-backup', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(payload),
     });

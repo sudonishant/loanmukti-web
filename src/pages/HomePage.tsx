@@ -37,7 +37,7 @@ const LazyScroll3DStory: React.FC = () => {
           observer.disconnect();
         }
       },
-      { rootMargin: '600px' }
+      { rootMargin: '950px' }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -48,16 +48,17 @@ const LazyScroll3DStory: React.FC = () => {
       {shouldLoad ? (
         <Suspense
           fallback={
-            <div className="min-h-[60vh] bg-white flex items-center justify-center text-sm font-mono-num text-[#6b6b66]">
-              Loading High-Quality 3D Scene...
+            <div className="min-h-[65vh] bg-white flex flex-col items-center justify-center gap-3 text-xs font-mono-num text-[#6b6b66]">
+              <div className="w-8 h-8 rounded-full border-2 border-[#1f3dff] border-t-transparent animate-spin" />
+              <span>Preparing Interactive 3D Legal Scene...</span>
             </div>
           }
         >
           <Scroll3DStory />
         </Suspense>
       ) : (
-        <div className="min-h-[60vh] bg-white flex items-center justify-center text-sm font-mono-num text-[#8c8c87]">
-          Scroll down to explore the 3D Debt Shield Story
+        <div className="min-h-[65vh] bg-white flex items-center justify-center text-xs font-mono-num text-[#8c8c87]">
+          Scroll down to explore the interactive 3D Debt Shield Story
         </div>
       )}
     </div>

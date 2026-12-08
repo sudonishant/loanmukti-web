@@ -34,7 +34,9 @@ import { trackEvent } from '../lib/analytics';
 
 interface PortalPageProps {
   session: AuthSession | null;
+  adminSession?: AuthSession | null;
   onLogout: () => void;
+  onAdminLogout?: () => void;
 }
 
 const STAGE_LABELS = [
@@ -53,7 +55,12 @@ const PROFESSION_OPTIONS = [
   'Business with more than 10 employees',
 ] as const;
 
-export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => {
+export const PortalPage: React.FC<PortalPageProps> = ({
+  session,
+  adminSession,
+  onLogout,
+  onAdminLogout,
+}) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'chat' | 'security'>('overview');
   const [cases, setCases] = useState<DebtCase[]>([]);
   const [selectedCase, setSelectedCase] = useState<DebtCase | null>(null);
@@ -177,10 +184,13 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
     e.preventDefault();
     if (!selectedCase) return;
     setSavingDetails(true);
-    const res = await updateCaseRequest({
-      id: selectedCase.id,
-      ...userDraft,
-    });
+    const res = await updateCaseRequest(
+      {
+        id: selectedCase.id,
+        ...userDraft,
+      },
+      'user'
+    );
     setSavingDetails(false);
     if (res.ok && res.caseItem) {
       setCases((prev) => prev.map((c) => (c.id === selectedCase.id ? res.caseItem! : c)));
@@ -201,19 +211,44 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
   if (!session) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center bg-white px-4 py-16">
-        <div className="max-w-md w-full text-center ink-card p-8 sm:p-10">
-          <div className="w-12 h-12 rounded-2xl bg-[#eef1ff] border-2 border-[#141414] flex items-center justify-center mx-auto mb-4 text-[#1f3dff]">
+        <div className="max-w-md w-full text-center ink-card p-8 sm:p-10 space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#eef1ff] border-2 border-[#141414] flex items-center justify-center mx-auto text-[#1f3dff]">
             <Lock className="w-6 h-6" />
           </div>
-          <h1 className="font-display text-2xl font-extrabold text-[#141414] mb-2">
-            OTP-Protected User Portal
-          </h1>
-          <p className="text-sm text-[#6b6b66] mb-6">
-            Sign in with your Email OTP to view your orders, counselor chat, live case timeline, and privacy controls.
-          </p>
-          <Link to="/login" className="btn-3d-blue px-7 py-3 text-sm w-full">
-            Login with OTP <ArrowRight className="w-4 h-4" />
-          </Link>
+          {adminSession ? (
+            <>
+              <h1 className="font-display text-2xl font-extrabold text-[#141414]">
+                Admin Session Active
+              </h1>
+              <p className="text-sm text-[#6b6b66]">
+                Client Portal and Admin Console remain separated so sessions never overlap. Switch to Admin or sign in as a borrower below.
+              </p>
+              <div className="space-y-2.5 pt-2">
+                <Link to="/admin" className="btn-3d-dark px-7 py-3 text-sm w-full">
+                  Open Admin Panel <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  to="/login"
+                  onClick={() => onAdminLogout?.()}
+                  className="btn-3d-blue px-7 py-3 text-sm w-full"
+                >
+                  Sign Out Admin &amp; Login as Client
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <h1 className="font-display text-2xl font-extrabold text-[#141414]">
+                OTP-Protected User Portal
+              </h1>
+              <p className="text-sm text-[#6b6b66]">
+                Sign in with your Email OTP to view your orders, counselor chat, live case timeline, and privacy controls.
+              </p>
+              <Link to="/login" className="btn-3d-blue px-7 py-3 text-sm w-full">
+                Login with OTP <ArrowRight className="w-4 h-4" />
+              </Link>
+            </>
+          )}
         </div>
       </div>
     );
@@ -226,7 +261,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
       : 0;
 
   return (
-    <div className="bg-white py-10 sm:py-14 px-4 sm:px-6 lg:px-8 min-h-[80vh]">
+    <div className="bg-white py-8 sm:py-12 pb-24 lg:pb-16 px-4 sm:px-6 lg:px-8 min-h-[82vh]">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Logged-in User Profile Header */}
         <div className="tile-box p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4 border-2 border-[#141414]">
@@ -271,7 +306,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ session, onLogout }) => 
         </div>
 
         {/* Portal Navigation Tabs (Overview, Orders, Chat, Security) */}
-        <div className="flex flex-wrap gap-2 p-1.5 bg-[#f2f2f0] rounded-2xl border-2 border-[#141414] w-fit">
+        <div className="flex flex-wrap gap-2 p-1.5 bg-[#f2f2f0] rounded-2xl border-2 border-[#141414] w-full sm:w-fit">
           {[
             { id: 'overview', label: 'Overview & Timeline', icon: ShieldCheck },
             { id: 'orders', label: `Orders & Cases (${cases.length})`, icon: Package },

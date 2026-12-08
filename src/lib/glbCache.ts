@@ -78,9 +78,19 @@ export function loadCachedGLTF(url: string): Promise<GLTF> {
 
 let preloadedStarted = false;
 
+function scheduleIdleWork(cb: () => void, timeout = 1800) {
+  if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+    (window as unknown as { requestIdleCallback: (fn: () => void, opts?: { timeout: number }) => void })
+      .requestIdleCallback(cb, { timeout });
+  } else {
+    setTimeout(cb, Math.min(timeout, 900));
+  }
+}
+
 /**
- * Quietly saves raw GLB binaries into persistent browser CacheStorage
- * in sequential idle slices — ZERO heavy 3D parsing until the 3D scene mounts.
+ * Quietly warms raw GLB binaries into persistent browser CacheStorage first,
+ * and pre-parses the opening scene character rigs during idle browser slices so
+ * scrolling into the 3D showcase renders smoothly without stutter.
  */
 export function preloadAll3DModels(): void {
   if (preloadedStarted) return;
@@ -88,21 +98,35 @@ export function preloadAll3DModels(): void {
 
   const run = async () => {
     await cleanLegacyCaches();
-    // Fetch into CacheStorage sequentially so slow connections & Hero animations never stutter
+    // 1. Sequentially download raw GLB buffers into CacheStorage
     for (const url of STORY_3D_MODEL_URLS) {
       try {
         await fetchModelBuffer(url);
       } catch {
-        // ignore
+        // ignore network hiccup; loadCachedGLTF retries on mount
       }
-      await new Promise((r) => setTimeout(r, 250));
+      await new Promise((r) => setTimeout(r, 120));
+    }
+
+    // 2. Pre-parse primary opening scene models in idle gaps (skip if low-memory device)
+    const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : null;
+    const isLowMemory = Boolean(nav?.deviceMemory && nav.deviceMemory <= 2);
+    if (isLowMemory) return;
+
+    const priorityUrls = STORY_3D_MODEL_URLS.slice(0, 3);
+    for (const url of priorityUrls) {
+      await new Promise<void>((resolve) => {
+        scheduleIdleWork(async () => {
+          try {
+            await loadCachedGLTF(url);
+          } catch {
+            // ignore
+          }
+          resolve();
+        }, 1200);
+      });
     }
   };
 
-  if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-    (window as unknown as { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void })
-      .requestIdleCallback(() => void run(), { timeout: 4000 });
-  } else {
-    setTimeout(() => void run(), 2200);
-  }
+  scheduleIdleWork(() => void run(), 1000);
 }

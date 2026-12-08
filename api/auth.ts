@@ -34,6 +34,42 @@ interface OtpChallengePayload {
   exp: number;
 }
 
+interface AdminCaptchaPayload {
+  kind: 'admin-captcha';
+  answerHash: string;
+  exp: number;
+}
+
+const CAPTCHA_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function createAdminCaptchaSvg(): { code: string; svgDataUri: string } {
+  let code = '';
+  for (let i = 0; i < 5; i++) {
+    code += CAPTCHA_CHARS[crypto.randomInt(0, CAPTCHA_CHARS.length)];
+  }
+  const letters = code
+    .split('')
+    .map((ch, i) => {
+      const x = 22 + i * 32;
+      const y = 33 + (crypto.randomInt(-5, 6));
+      const rot = crypto.randomInt(-18, 19);
+      const colors = ['#141414', '#1f3dff', '#0f5132', '#7c2d12'];
+      const fill = colors[i % colors.length];
+      return `<text x="${x}" y="${y}" transform="rotate(${rot} ${x} ${y})" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="25" font-weight="800" fill="${fill}">${ch}</text>`;
+    })
+    .join('');
+
+  const line1Y1 = crypto.randomInt(10, 40);
+  const line1Y2 = crypto.randomInt(10, 40);
+  const line2Y1 = crypto.randomInt(12, 42);
+  const line2Y2 = crypto.randomInt(12, 42);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="184" height="48" viewBox="0 0 184 48"><rect width="184" height="48" rx="10" fill="#fafaf9"/><path d="M8 ${line1Y1} Q 92 ${crypto.randomInt(4, 44)} 176 ${line1Y2}" stroke="#1f3dff" stroke-width="1.6" stroke-opacity="0.35" fill="none"/><path d="M10 ${line2Y1} Q 96 ${crypto.randomInt(6, 42)} 174 ${line2Y2}" stroke="#141414" stroke-width="1.3" stroke-opacity="0.28" fill="none"/>${letters}</svg>`;
+  return {
+    code,
+    svgDataUri: `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`,
+  };
+}
+
 interface SessionPayload {
   identifier: string;
   name: string;
@@ -164,6 +200,26 @@ async function recordAccountActivity(params: {
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url || '/', 'http://localhost');
   const action = url.searchParams.get('action') || '';
+
+  if (action === 'admin-captcha') {
+    if (req.method !== 'GET') {
+      return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+    }
+    const { code, svgDataUri } = createAdminCaptchaSvg();
+    const payload: AdminCaptchaPayload = {
+      kind: 'admin-captcha',
+      answerHash: hashOtp('admin-captcha', code.toUpperCase()),
+      exp: Date.now() + 5 * 60 * 1000,
+    };
+    const encoded = b64url(JSON.stringify(payload));
+    const challengeToken = `${encoded}.${sign(encoded)}`;
+    return sendJson(res, 200, {
+      ok: true,
+      challengeToken,
+      svgDataUri,
+      expiresInSec: 300,
+    });
+  }
 
   if (action === 'accounts') {
     if (!verifyAdminHeader(req)) {
@@ -519,6 +575,36 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   if (action === 'admin-login') {
     const password = String(body.password || '');
+    const captchaAnswer = String(body.captchaAnswer || '').trim().toUpperCase();
+    const captchaToken = String(body.captchaToken || '');
+
+    const cParts = captchaToken.split('.');
+    if (cParts.length !== 2) {
+      return sendJson(res, 400, { ok: false, error: 'Please complete the security CAPTCHA.' });
+    }
+    const [cEncoded, cSig] = cParts;
+    if (sign(cEncoded) !== cSig) {
+      return sendJson(res, 401, { ok: false, error: 'Invalid CAPTCHA challenge. Refresh and retry.' });
+    }
+    let cPayload: AdminCaptchaPayload;
+    try {
+      cPayload = JSON.parse(fromB64url(cEncoded)) as AdminCaptchaPayload;
+    } catch {
+      return sendJson(res, 400, { ok: false, error: 'Malformed CAPTCHA challenge.' });
+    }
+    if (cPayload.kind !== 'admin-captcha' || Date.now() > cPayload.exp) {
+      return sendJson(res, 401, { ok: false, error: 'Security code expired. Please refresh.' });
+    }
+    const expectedAnsHash = Buffer.from(cPayload.answerHash, 'hex');
+    const actualAnsHash = Buffer.from(hashOtp('admin-captcha', captchaAnswer), 'hex');
+    if (
+      !captchaAnswer ||
+      expectedAnsHash.length !== actualAnsHash.length ||
+      !crypto.timingSafeEqual(expectedAnsHash, actualAnsHash)
+    ) {
+      return sendJson(res, 401, { ok: false, error: 'Incorrect security code. Please try again.' });
+    }
+
     const expected = process.env.ADMIN_PASSWORD || 'paras@2026';
     if (!password || password !== expected) {
       return sendJson(res, 401, { ok: false, error: 'Incorrect admin password.' });

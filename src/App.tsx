@@ -7,6 +7,8 @@ import {
   saveSession,
   getSavedAdminSession,
   saveAdminSession,
+  SESSION_KEY,
+  ADMIN_SESSION_KEY,
   type AuthSession,
 } from './lib/session';
 import { initAnalytics, trackPageView } from './lib/analytics';
@@ -117,6 +119,19 @@ export default function App() {
   const [adminSession, setAdminSession] = useState<AuthSession | null>(() => getSavedAdminSession());
 
   useEffect(() => {
+    const syncStorage = (e: StorageEvent) => {
+      if (e.key === SESSION_KEY || e.key === null) {
+        setSession(getSavedSession());
+      }
+      if (e.key === ADMIN_SESSION_KEY || e.key === null) {
+        setAdminSession(getSavedAdminSession());
+      }
+    };
+    window.addEventListener('storage', syncStorage);
+    return () => window.removeEventListener('storage', syncStorage);
+  }, []);
+
+  useEffect(() => {
     if (!session) return;
     const ping = () => {
       void import('./lib/apiClient').then((m) => m.pingAccountActivity(session, true));
@@ -129,16 +144,22 @@ export default function App() {
   const handleLoginSuccess = (newSession: AuthSession) => {
     saveSession(newSession);
     setSession(newSession);
+    setAdminSession(null);
   };
 
   const handleLogout = () => {
     saveSession(null);
     setSession(null);
+    void import('./lib/apiClient').then((m) => m.signOutClientAuthOnly());
   };
 
   const handleAdminLoginSuccess = (newAdminSession: AuthSession) => {
     saveAdminSession(newAdminSession);
     setAdminSession(newAdminSession);
+    // Auto-logout any active Client Portal session when logging into Admin Portal
+    saveSession(null);
+    setSession(null);
+    void import('./lib/apiClient').then((m) => m.signOutClientAuthOnly());
   };
 
   const handleAdminLogout = () => {
@@ -149,7 +170,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <RouteSeoAndAnalytics />
-      <Layout session={session}>
+      <Layout session={session} adminSession={adminSession}>
         <Suspense
           fallback={
             <div className="min-h-[60vh] flex items-center justify-center text-[#141414] text-sm font-mono-num">
@@ -169,17 +190,30 @@ export default function App() {
             <Route path="/contact" element={<ContactPage />} />
             <Route
               path="/login"
-              element={<LoginPage onLoginSuccess={handleLoginSuccess} />}
+              element={
+                <LoginPage
+                  onLoginSuccess={handleLoginSuccess}
+                  activeAdminSession={adminSession}
+                />
+              }
             />
             <Route
               path="/portal"
-              element={<PortalPage session={session} onLogout={handleLogout} />}
+              element={
+                <PortalPage
+                  session={session}
+                  adminSession={adminSession}
+                  onAdminLogout={handleAdminLogout}
+                  onLogout={handleLogout}
+                />
+              }
             />
             <Route
               path="/admin"
               element={
                 <AdminPortalPage
                   session={adminSession}
+                  clientSession={session}
                   onLoginSuccess={handleAdminLoginSuccess}
                   onLogout={handleAdminLogout}
                 />

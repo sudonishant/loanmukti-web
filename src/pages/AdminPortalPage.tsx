@@ -33,6 +33,7 @@ import {
   fetchAllChats,
   exportBackendBackup,
   importBackendBackup,
+  fetchAdminCaptcha,
   adminPasswordLogin,
   type DebtCase,
   type CaseMessage,
@@ -45,6 +46,7 @@ import type { AuthSession } from '../lib/session';
 
 interface AdminPortalPageProps {
   session: AuthSession | null;
+  clientSession?: AuthSession | null;
   onLoginSuccess: (session: AuthSession) => void;
   onLogout: () => void;
 }
@@ -65,12 +67,33 @@ function isRecentlyActive(iso?: string): boolean {
 
 export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
   session,
+  clientSession,
   onLoginSuccess,
   onLogout,
 }) => {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+  const [captchaImg, setCaptchaImg] = useState('');
+  const [captchaToken, setCaptchaToken] = useState<string | undefined>(undefined);
+  const [captchaExpectedLocal, setCaptchaExpectedLocal] = useState<string | undefined>(undefined);
+  const [captchaInput, setCaptchaInput] = useState('');
+  const [captchaLoading, setCaptchaLoading] = useState(false);
+
+  const loadAdminCaptcha = async () => {
+    setCaptchaLoading(true);
+    const challenge = await fetchAdminCaptcha();
+    setCaptchaImg(challenge.svgDataUri);
+    setCaptchaToken(challenge.challengeToken);
+    setCaptchaExpectedLocal(challenge.expectedLocal);
+    setCaptchaLoading(false);
+  };
+
+  useEffect(() => {
+    if (!session || session.role !== 'admin') {
+      void loadAdminCaptcha();
+    }
+  }, [session]);
 
   const [adminTab, setAdminTab] = useState<'cases' | 'accounts' | 'chats' | 'backup'>('cases');
   const [storageMode, setStorageMode] = useState<StorageBackendMode>('memory-ephemeral');
@@ -179,21 +202,32 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
   const handleAdminUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
+    if (!captchaInput.trim()) {
+      setAuthError('Please enter the security CAPTCHA code.');
+      return;
+    }
     setAuthLoading(true);
-    const res = await adminPasswordLogin(password);
+    const res = await adminPasswordLogin(password, {
+      answer: captchaInput.trim().toUpperCase(),
+      challengeToken: captchaToken,
+      expectedLocal: captchaExpectedLocal,
+    });
     setAuthLoading(false);
     if (!res.ok || !res.user) {
-      setAuthError(res.error || 'Incorrect admin password.');
+      setAuthError(res.error || 'Incorrect credentials or CAPTCHA code.');
+      setCaptchaInput('');
+      void loadAdminCaptcha();
       return;
     }
     setPassword('');
+    setCaptchaInput('');
     onLoginSuccess(res.user);
   };
 
   if (!session || session.role !== 'admin') {
     return (
-      <div className="min-h-[75vh] flex items-center justify-center bg-white px-4 py-16">
-        <form onSubmit={handleAdminUnlock} className="max-w-md w-full ink-card p-8 sm:p-10 space-y-5">
+      <div className="min-h-[75vh] flex items-center justify-center bg-white px-4 py-12 pb-24 lg:pb-16">
+        <form onSubmit={handleAdminUnlock} className="max-w-md w-full ink-card p-7 sm:p-9 space-y-5">
           <div className="w-12 h-12 rounded-2xl bg-[#eef1ff] border-2 border-[#141414] flex items-center justify-center text-[#1f3dff]">
             <Lock className="w-6 h-6" />
           </div>
@@ -204,20 +238,69 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
             <h1 className="font-display text-2xl font-extrabold text-[#141414] mt-2">
               Enter Admin Password
             </h1>
-            <p className="text-xs text-[#6b6b66] mt-1">
-              Unlocked via 10-tap LoanMukti gesture. Enter your admin passkey to manage borrower cases, accounts &amp; chat history.
-            </p>
           </div>
 
-          <input
-            type="password"
-            required
-            autoFocus
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Admin Password"
-            className="w-full px-4 py-3 rounded-xl border-2 border-[#141414] bg-[#fafaf9] text-sm outline-none"
-          />
+          {clientSession && (
+            <div className="rounded-xl border border-[#141414]/25 bg-[#fff4d6] px-3.5 py-2.5 text-[11px] font-semibold text-[#141414]">
+              Active Client Portal ({clientSession.name}) will automatically log out once you sign into Admin.
+            </div>
+          )}
+
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#6b6b66] mb-1.5">
+              Admin Password
+            </label>
+            <input
+              type="password"
+              required
+              autoFocus
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Admin Password"
+              className="w-full px-4 py-3 rounded-xl border-2 border-[#141414] bg-[#fafaf9] text-sm outline-none"
+            />
+          </div>
+
+          {/* Security CAPTCHA Gate */}
+          <div className="space-y-2 rounded-2xl border-2 border-[#141414] bg-[#fafaf9] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-mono-num font-bold uppercase text-[#141414]">
+                Security CAPTCHA
+              </label>
+              <button
+                type="button"
+                onClick={() => void loadAdminCaptcha()}
+                disabled={captchaLoading}
+                className="text-[11px] font-mono-num font-bold text-[#1f3dff] hover:underline inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 ${captchaLoading ? 'animate-spin' : ''}`} /> Refresh
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="rounded-xl border border-[#141414] bg-white px-2 py-1 flex items-center justify-center min-w-[184px] min-h-[54px]">
+                {captchaImg ? (
+                  <img
+                    src={captchaImg}
+                    alt="Admin Security CAPTCHA"
+                    className="h-12 w-[184px] object-contain select-none pointer-events-none"
+                  />
+                ) : (
+                  <span className="text-[11px] font-mono-num text-[#6b6b66]">Loading...</span>
+                )}
+              </div>
+              <input
+                type="text"
+                required
+                maxLength={6}
+                autoComplete="off"
+                value={captchaInput}
+                onChange={(e) => setCaptchaInput(e.target.value.toUpperCase())}
+                placeholder="Code"
+                aria-label="Enter security CAPTCHA code"
+                className="flex-1 min-w-[110px] px-3.5 py-3 rounded-xl border-2 border-[#141414] bg-white font-mono-num text-sm font-extrabold tracking-widest uppercase outline-none"
+              />
+            </div>
+          </div>
 
           {authError && (
             <p className="text-xs font-semibold text-[#e5484d] bg-[#ffd0e1]/60 border border-[#e5484d]/30 px-3.5 py-2.5 rounded-xl">
@@ -306,10 +389,13 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
   const saveEdit = async (id: string) => {
     setSavingEdit(true);
     setSaveNotice('');
-    const res = await updateCaseRequest({
-      id,
-      ...editDraft,
-    });
+    const res = await updateCaseRequest(
+      {
+        id,
+        ...editDraft,
+      },
+      'admin'
+    );
     setSavingEdit(false);
     if (res.ok && res.caseItem) {
       setCases((prev) => prev.map((c) => (c.id === id ? res.caseItem! : c)));
@@ -434,7 +520,7 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
   const isPersistentDb = storageMode !== 'memory-ephemeral';
 
   return (
-    <div className="bg-white py-10 sm:py-14 px-4 sm:px-6 lg:px-8 min-h-[85vh]">
+    <div className="bg-white py-8 sm:py-12 pb-24 lg:pb-16 px-4 sm:px-6 lg:px-8 min-h-[85vh]">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="tile-box p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4 border-2 border-[#141414]">
@@ -568,7 +654,7 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
         </div>
 
         {/* Admin Navigation Tabs */}
-        <div className="flex flex-wrap gap-2 p-1.5 bg-[#f2f2f0] rounded-2xl border-2 border-[#141414] w-fit">
+        <div className="flex flex-wrap gap-2 p-1.5 bg-[#f2f2f0] rounded-2xl border-2 border-[#141414] w-full sm:w-fit">
           {[
             { id: 'cases', label: `Cases & CRM (${cases.length})`, icon: Briefcase },
             { id: 'accounts', label: `Logged-In Accounts (${accounts.length})`, icon: Users },

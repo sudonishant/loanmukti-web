@@ -11,6 +11,7 @@ import {
   Heart,
   LogIn,
   UserCheck,
+  ShieldCheck,
 } from 'lucide-react';
 import type { AuthSession } from '../lib/session';
 import { trackEvent } from '../lib/analytics';
@@ -18,14 +19,16 @@ import { trackEvent } from '../lib/analytics';
 interface LayoutProps {
   children: React.ReactNode;
   session: AuthSession | null;
+  adminSession: AuthSession | null;
 }
 
-export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
+export const Layout: React.FC<LayoutProps> = ({ children, session, adminSession }) => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const tapCountRef = useRef(0);
   const lastTapRef = useRef(0);
-  const [tapHint, setTapHint] = React.useState(0);
+  const isPortalOrAdminRoute =
+    pathname.startsWith('/admin') || pathname.startsWith('/portal') || pathname.startsWith('/login');
 
   const handleBrandTap = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -39,11 +42,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
       tapCountRef.current += 1;
     }
     lastTapRef.current = now;
-    setTapHint(tapCountRef.current >= 6 ? tapCountRef.current : 0);
 
     if (tapCountRef.current >= 10) {
       tapCountRef.current = 0;
-      setTapHint(0);
       navigate('/admin');
     }
   };
@@ -59,7 +60,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
     { to: '/', label: 'Home', icon: Home },
     { to: '/tools', label: 'Tools', icon: Wrench },
     { to: '/rights', label: 'Rights', icon: Scale },
-    { to: session ? '/portal' : '/login', label: session ? 'Portal' : 'Login', icon: LayoutDashboard },
+    adminSession
+      ? { to: '/admin', label: 'Admin', icon: ShieldCheck }
+      : { to: session ? '/portal' : '/login', label: session ? 'Portal' : 'Login', icon: LayoutDashboard },
   ];
 
   const scrollToTop = () => {
@@ -67,11 +70,11 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#141414] pb-16 lg:pb-0">
-      {/* Deckerj-Style Floating 3-Column Pill Header */}
+    <div className="min-h-screen flex flex-col bg-white text-[#141414] pb-20 lg:pb-0">
+      {/* Floating 3-Column Pill Header */}
       <header className="fixed top-4 inset-x-0 z-50 px-4 sm:px-6 pointer-events-none">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
-          {/* Left Tilted Brand Pill with Uploaded LM Logo (10-tap triggers Admin Portal) */}
+          {/* Left Tilted Brand Pill */}
           <button
             type="button"
             onClick={handleBrandTap}
@@ -85,11 +88,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
             <span className="font-display font-extrabold text-lg tracking-tight text-[#141414]">
               LoanMukti
             </span>
-            {tapHint > 0 && (
-              <span className="text-[10px] font-mono-num font-bold bg-[#1f3dff] text-white px-2 py-0.5 rounded-full">
-                {tapHint}/10
-              </span>
-            )}
           </button>
 
           {/* Center Floating Nav Pill (PC / Tablet) */}
@@ -115,9 +113,17 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
             })}
           </nav>
 
-          {/* Right Tilted Login / Portal Button (Replaced Email Copy Pill) */}
+          {/* Right Pill: Strictly Isolated Admin Console vs Client Portal vs Login */}
           <div className="pointer-events-auto ink-pill rotate-3 hover:rotate-0 h-12 p-1.5 rounded-full inline-flex items-center shrink-0">
-            {session ? (
+            {adminSession ? (
+              <Link
+                to="/admin"
+                className="btn-3d-dark h-9 px-4 text-xs"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#AADF37]" />
+                <span>Admin Panel</span>
+              </Link>
+            ) : session ? (
               <Link
                 to="/portal"
                 className="btn-3d-blue h-9 px-4 text-xs"
@@ -138,8 +144,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
         </div>
       </header>
 
-      {/* Page Content */}
-      <main className="flex-1 pt-20">{children}</main>
+      {/* Page Content with generous clearance below floating header pills */}
+      <main className="flex-1 pt-24">{children}</main>
 
       {/* Deckerj-Style Cobalt-Blue Rounded-Top Footer */}
       <footer className="bg-[#1f3dff] text-white rounded-t-[34px] sm:rounded-t-[44px] pt-14 sm:pt-20 pb-10 px-4 sm:px-6 lg:px-8 mt-10 overflow-hidden">
@@ -267,18 +273,20 @@ export const Layout: React.FC<LayoutProps> = ({ children, session }) => {
         </div>
       </footer>
 
-      {/* Desktop Floating WhatsApp Pill (Left Corner — Zero Overlap) */}
-      <a
-        href="https://wa.me/919263957364?text=Hello%20LoanMukti%2C%20I%20need%20confidential%20help%20with%20loan%20settlement%20and%20recovery%20harassment."
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => trackEvent('whatsapp_click', { location: 'floating_pill' })}
-        aria-label="Chat on WhatsApp"
-        className="hidden lg:inline-flex fixed bottom-5 left-5 z-40 ink-pill -rotate-2 hover:rotate-0 items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold text-[#141414]"
-      >
-        <MessageCircle className="w-4 h-4 text-[#1aa451]" />
-        WhatsApp Help
-      </a>
+      {/* Desktop Floating WhatsApp Pill (Hidden inside Portal / Admin / Login to prevent UI overlap) */}
+      {!isPortalOrAdminRoute && (
+        <a
+          href="https://wa.me/919263957364?text=Hello%20LoanMukti%2C%20I%20need%20confidential%20help%20with%20loan%20settlement%20and%20recovery%20harassment."
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => trackEvent('whatsapp_click', { location: 'floating_pill' })}
+          aria-label="Chat on WhatsApp"
+          className="hidden lg:inline-flex fixed bottom-5 left-5 z-40 ink-pill -rotate-2 hover:rotate-0 items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold text-[#141414]"
+        >
+          <MessageCircle className="w-4 h-4 text-[#1aa451]" />
+          WhatsApp Help
+        </a>
+      )}
 
       {/* Dedicated Mobile Bottom App Navigation Dock (Phones Only) */}
       <nav

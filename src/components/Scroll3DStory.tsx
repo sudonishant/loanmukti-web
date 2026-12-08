@@ -10,6 +10,42 @@ interface LoadedRig {
   currentAction: string;
 }
 
+interface DeviceProfile {
+  pixelRatio: number;
+  maxAnisotropy: number;
+  reducedMotion: boolean;
+  isLowMemory: boolean;
+}
+
+function detectDeviceProfile(): DeviceProfile {
+  if (typeof window === 'undefined') {
+    return {
+      pixelRatio: 1.5,
+      maxAnisotropy: 4,
+      reducedMotion: false,
+      isLowMemory: false,
+    };
+  }
+
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const memory = nav.deviceMemory || 4;
+  const cores = nav.hardwareConcurrency || 4;
+  const isLowMemory = memory <= 2 || cores <= 2;
+  const dpr = window.devicePixelRatio || 1;
+  // Crisp Retina / HDPI up to 2x on standard devices (1.5x on <=2GB devices); avoids unnecessary 3x-4x GPU overdraw
+  const pixelRatio = Math.min(dpr, isLowMemory ? 1.5 : 2);
+  const reducedMotion = Boolean(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+
+  return {
+    pixelRatio,
+    maxAnisotropy: isLowMemory ? 2 : 8,
+    reducedMotion,
+    isLowMemory,
+  };
+}
+
 function normalizeClipKey(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -50,51 +86,44 @@ function playClip(rig: LoadedRig | null, preferredNames: string[]) {
   next.setLoop(THREE.LoopRepeat, Infinity);
   next.reset().play();
   if (prev && prev !== next) {
-    next.crossFadeFrom(prev, 0.3, true);
+    next.crossFadeFrom(prev, 0.35, true);
   }
   rig.currentAction = targetName;
 }
 
 /**
- * Converts expensive multi-map PBR MeshStandardMaterials into crisp, ultra-fast
- * MeshLambertMaterials (diffuse map + color only), cutting WebGL fragment shader load by ~80%.
+ * Preserves full PBR materials (normalMap, roughnessMap, metalnessMap, diffuse)
+ * while enabling sharp anisotropic texture filtering and subtle tint variations cleanly.
  */
-function simplifyMaterialsForPerformance(root: THREE.Object3D, hueShift?: number) {
+function enhanceModelMaterials(
+  root: THREE.Object3D,
+  anisotropy: number,
+  hueShift?: number
+) {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh) return;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
 
-    const convert = (mat: THREE.Material): THREE.Material => {
-      const std = mat as THREE.MeshStandardMaterial;
-      const baseColor = std.color ? std.color.clone() : new THREE.Color(0xffffff);
-      if (hueShift) {
-        baseColor.offsetHSL(hueShift, 0.2, 0.06);
+    const enhance = (mat: THREE.Material): THREE.Material => {
+      const cloned = mat.clone() as THREE.MeshStandardMaterial;
+      if (hueShift && cloned.color) {
+        cloned.color.offsetHSL(hueShift, 0.2, 0.06);
       }
-      // Dispose unneeded heavy PBR secondary maps from memory
-      [std.normalMap, std.roughnessMap, std.metalnessMap, std.aoMap, std.emissiveMap].forEach((t) => {
-        if (t && t !== std.map) t.dispose();
+      [cloned.map, cloned.normalMap, cloned.roughnessMap, cloned.metalnessMap].forEach((tex) => {
+        if (tex) {
+          tex.anisotropy = anisotropy;
+        }
       });
-      const lambert = new THREE.MeshLambertMaterial({
-        color: baseColor,
-        map: std.map || null,
-        transparent: std.transparent,
-        opacity: std.opacity,
-        alphaTest: std.alphaTest,
-        side: std.side,
-      });
-      if (std.map) {
-        lambert.map = std.map;
-      }
-      std.dispose();
-      return lambert;
+      return cloned;
     };
 
     if (Array.isArray(mesh.material)) {
-      mesh.material = mesh.material.map(convert);
+      mesh.material = mesh.material.map(enhance);
     } else if (mesh.material) {
-      mesh.material = convert(mesh.material);
+      mesh.material = enhance(mesh.material);
     }
   });
 }
@@ -104,11 +133,12 @@ function buildRigFromClone(
   animations: THREE.AnimationClip[],
   pos: [number, number, number],
   rotY: number,
-  scale = 1,
+  scale: number,
+  anisotropy: number,
   hueShift?: number
 ): LoadedRig {
   const cloned = SkeletonUtils.clone(sourceScene);
-  simplifyMaterialsForPerformance(cloned, hueShift);
+  enhanceModelMaterials(cloned, anisotropy, hueShift);
   cloned.position.set(...pos);
   cloned.rotation.y = rotY;
   cloned.scale.setScalar(scale);
@@ -130,11 +160,26 @@ function disposeObject3D(root: THREE.Object3D) {
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     mats.forEach((m) => {
       if (!m) return;
-      const lm = m as THREE.MeshLambertMaterial;
-      if (lm.map) lm.map.dispose();
+      const std = m as THREE.MeshStandardMaterial;
+      [std.map, std.normalMap, std.roughnessMap, std.metalnessMap, std.aoMap, std.emissiveMap].forEach(
+        (tex) => {
+          if (tex) tex.dispose();
+        }
+      );
       m.dispose();
     });
   });
+}
+
+function computeResponsiveCameraParams(width: number, height: number) {
+  const aspect = Math.max(0.42, width / Math.max(height, 1));
+  const isPortrait = aspect < 0.85;
+  const fov = isPortrait ? 42 : 40;
+  // Pull back cleanly on portrait phones while keeping characters large, centered, and clear of top text & bottom dock
+  const baseZ = isPortrait ? Math.min(8.4, 6.45 + (0.85 - aspect) * 3.8) : 6.35;
+  const lookAtY = isPortrait ? 1.22 : 1.38;
+  const camY = isPortrait ? 1.95 : 1.9;
+  return { aspect, isPortrait, fov, baseZ, lookAtY, camY };
 }
 
 export const Scroll3DStory: React.FC = () => {
@@ -147,9 +192,10 @@ export const Scroll3DStory: React.FC = () => {
 
   const [chapterIdx, setChapterIdx] = useState(0);
   const [textVisible, setTextVisible] = useState(true);
-  const [loadingCount, setLoadingCount] = useState(5);
-  const [webglFailed, setWebglFailed] = useState(false);
-  const [liteMode, setLiteMode] = useState(false);
+  const [loadedModels, setLoadedModels] = useState(0);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+
+  const totalModels = 5;
 
   useEffect(() => {
     const handleScroll = () => {
@@ -188,85 +234,91 @@ export const Scroll3DStory: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (liteMode) return;
     const mount = mountRef.current;
     if (!mount) return;
 
-    const isLowPowerDevice =
-      typeof window !== 'undefined' &&
-      (window.innerWidth < 768 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4));
-
-    const width = mount.clientWidth || window.innerWidth;
-    const height = mount.clientHeight || window.innerHeight;
+    const profile = detectDeviceProfile();
+    let width = mount.clientWidth || window.innerWidth;
+    let height = mount.clientHeight || window.innerHeight;
+    let camParams = computeResponsiveCameraParams(width, height);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xffffff);
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.2, 40);
-    camera.position.set(0, 1.9, 6.35);
+    const camera = new THREE.PerspectiveCamera(camParams.fov, camParams.aspect, 0.2, 45);
+    camera.position.set(0, camParams.camY, camParams.baseZ);
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isLowPowerDevice,
+        antialias: true,
         alpha: false,
-        powerPreference: 'default',
+        powerPreference: 'high-performance',
       });
     } catch {
-      setWebglFailed(true);
+      setWebglUnavailable(true);
       return;
     }
 
-    renderer.setPixelRatio(isLowPowerDevice ? 1 : Math.min(window.devicePixelRatio, 1.25));
+    const anisotropy = Math.min(profile.maxAnisotropy, renderer.capabilities.getMaxAnisotropy() || 1);
+    renderer.setPixelRatio(profile.pixelRatio);
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
 
     const onContextLost = (e: Event) => {
       e.preventDefault();
-      setWebglFailed(true);
+      setWebglUnavailable(true);
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     mount.appendChild(renderer.domElement);
 
-    // Lightweight 2-light setup for Lambert shading (bright studio look)
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xe8dfd0, 1.35));
-    const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.15);
+    // Bright White Studio Lighting with Warm Gold Fill (matches golden shield circle)
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xe7dcc9, 1.45));
+    const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.55);
     keyLight.position.set(4, 7, 6);
     scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xd5b98c, 0.8);
+    fillLight.position.set(-5, 4, 3);
+    scene.add(fillLight);
 
     // Warm Pedestal Floor
     const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(4.8, 32),
-      new THREE.MeshBasicMaterial({ color: 0xf6efe2 })
+      new THREE.CircleGeometry(4.8, 64),
+      new THREE.MeshStandardMaterial({ color: 0xf6efe2, roughness: 0.95 })
     );
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
 
-    // Golden 3D Legal Shield Ring
-    const shieldMat = new THREE.MeshBasicMaterial({
-      color: 0x1f3dff,
+    // Original Golden 3D Legal Shield Ring
+    const shieldMat = new THREE.MeshStandardMaterial({
+      color: 0xd5b98c,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.35,
       transparent: true,
       opacity: 0,
+      roughness: 0.2,
+      metalness: 0.8,
     });
-    const shieldRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.055, 10, 36), shieldMat);
+    const shieldRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.06, 18, 64), shieldMat);
     shieldRing.position.set(0, 1.15, 0.9);
     scene.add(shieldRing);
 
     const rigs: {
       father: LoadedRig | null;
-      bouncer1: LoadedRig | null;
-      bouncer2: LoadedRig | null;
+      agent1: LoadedRig | null;
+      agent2: LoadedRig | null;
       advocate: LoadedRig | null;
       wife: LoadedRig | null;
       son: LoadedRig | null;
     } = {
       father: null,
-      bouncer1: null,
-      bouncer2: null,
+      agent1: null,
+      agent2: null,
       advocate: null,
       wife: null,
       son: null,
@@ -274,113 +326,145 @@ export const Scroll3DStory: React.FC = () => {
 
     let disposed = false;
 
-    const loadSequentially = async () => {
-      const yieldFrame = () => new Promise<void>((r) => setTimeout(r, 90));
+    const loadProgressively = async () => {
+      const nextPaintFrame = () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => setTimeout(resolve, 16));
+        });
 
-      // 1. Father
+      const warmCompile = () => {
+        if (!disposed) {
+          try {
+            renderer.compile(scene, camera);
+          } catch {
+            // ignore compile errors on older contexts
+          }
+        }
+      };
+
+      // 1. Borrower (Father)
       try {
         const gltf = await loadCachedGLTF('/models/father_male/The_Airline_Pilot.glb');
         if (disposed) return;
-        const father = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 0], 0, 1.02);
+        const father = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 0], 0, 1.02, anisotropy);
         playClip(father, ['Block (unarmed)', 'Side dodge left', 'Talk with gestures', 'Idle']);
         rigs.father = father;
         scene.add(father.root);
+        warmCompile();
       } catch {
-        // ignore
+        // continue
       }
-      setLoadingCount((c) => Math.max(0, c - 1));
-      await yieldFrame();
+      if (disposed) return;
+      setLoadedModels(1);
+      await nextPaintFrame();
 
-      // 2. Recovery Agents (1 agent on low-power/mobile; 2 on desktop)
+      // 2. Both Recovery Agents preserved at full quality across all devices (compact triangular spacing on phones)
       try {
         const gltf = await loadCachedGLTF('/models/agent/The_Bodyguard.glb');
         if (disposed) return;
-        const b1 = buildRigFromClone(gltf.scene, gltf.animations, [-1.3, 0, 0.35], 0.72, 1.0);
-        playClip(b1, ['Phone call', 'Talk with gestures', 'Idle']);
-        rigs.bouncer1 = b1;
-        scene.add(b1.root);
+        const agentSpread = camParams.isPortrait ? 0.88 : 1.3;
+        const agentZ = camParams.isPortrait ? 0.2 : 0.35;
+        const agent1 = buildRigFromClone(
+          gltf.scene,
+          gltf.animations,
+          [-agentSpread, 0, agentZ],
+          0.72,
+          1.0,
+          anisotropy
+        );
+        playClip(agent1, ['Phone call', 'Talk with gestures', 'Idle']);
+        rigs.agent1 = agent1;
+        scene.add(agent1.root);
 
-        if (!isLowPowerDevice) {
-          const b2 = buildRigFromClone(gltf.scene, gltf.animations, [1.3, 0, 0.35], -0.72, 1.0, 0.55);
-          playClip(b2, ['Talk with gestures', 'Phone call', 'Idle']);
-          rigs.bouncer2 = b2;
-          scene.add(b2.root);
-        }
+        const agent2 = buildRigFromClone(
+          gltf.scene,
+          gltf.animations,
+          [agentSpread, 0, agentZ],
+          -0.72,
+          1.0,
+          anisotropy,
+          0.55
+        );
+        playClip(agent2, ['Talk with gestures', 'Phone call', 'Idle']);
+        rigs.agent2 = agent2;
+        scene.add(agent2.root);
+        warmCompile();
       } catch {
-        // ignore
+        // continue
       }
-      setLoadingCount((c) => Math.max(0, c - 1));
-      await yieldFrame();
+      if (disposed) return;
+      setLoadedModels(2);
+      await nextPaintFrame();
 
       // 3. LoanMukti Advocate
       try {
         const gltf = await loadCachedGLTF('/models/advocate/The_Corporate_High-Flier.glb');
         if (disposed) return;
-        const adv = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 5.8], Math.PI, 1.0);
+        const adv = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 5.8], Math.PI, 1.0, anisotropy);
         playClip(adv, ['Talk with gestures', 'Idle']);
         adv.root.visible = false;
         rigs.advocate = adv;
         scene.add(adv.root);
+        warmCompile();
       } catch {
-        // ignore
+        // continue
       }
-      setLoadingCount((c) => Math.max(0, c - 1));
-      await yieldFrame();
+      if (disposed) return;
+      setLoadedModels(3);
+      await nextPaintFrame();
 
       // 4. Wife
       try {
         const gltf = await loadCachedGLTF('/models/wife/The_Female_Executive.glb');
         if (disposed) return;
-        const wife = buildRigFromClone(gltf.scene, gltf.animations, [5.8, 0, 0.1], -0.3, 0.96);
+        const wife = buildRigFromClone(gltf.scene, gltf.animations, [5.8, 0, 0.1], -0.3, 0.96, anisotropy);
         playClip(wife, ['Idle', 'Talk with gestures']);
         wife.root.visible = false;
         rigs.wife = wife;
         scene.add(wife.root);
       } catch {
-        // ignore
+        // continue
       }
-      setLoadingCount((c) => Math.max(0, c - 1));
-      await yieldFrame();
+      if (disposed) return;
+      setLoadedModels(4);
+      await nextPaintFrame();
 
       // 5. Son
       try {
         const gltf = await loadCachedGLTF('/models/borrower/The_Resort_Guest.glb');
         if (disposed) return;
-        const son = buildRigFromClone(gltf.scene, gltf.animations, [-6.0, 0, 0.45], 0.35, 0.62);
+        const son = buildRigFromClone(gltf.scene, gltf.animations, [-6.0, 0, 0.45], 0.35, 0.62, anisotropy);
         playClip(son, ['Idle']);
         son.root.visible = false;
         rigs.son = son;
         scene.add(son.root);
+        warmCompile();
       } catch {
-        // ignore
+        // continue
       }
-      setLoadingCount((c) => Math.max(0, c - 1));
+      if (disposed) return;
+      setLoadedModels(5);
     };
 
-    void loadSequentially();
+    void loadProgressively();
 
     const clock = new THREE.Clock();
     let animId = 0;
     let isVisible = true;
-    let lastRenderTime = 0;
 
-    const animate = (now = 0) => {
+    const animate = () => {
       if (!isVisible || disposed) return;
       animId = requestAnimationFrame(animate);
 
-      const isScrolling = Math.abs(targetProgressRef.current - currentProgressRef.current) > 0.002;
-      // 60fps while scrolling; relaxed ~30fps when idle to keep CPU/GPU cool
-      const minInterval = isScrolling ? 16 : 32;
-      if (now - lastRenderTime < minInterval) return;
-      lastRenderTime = now;
-
-      const dt = Math.min(clock.getDelta(), 0.06);
+      const dt = Math.min(Math.max(clock.getDelta(), 0.001), 0.05);
       const t = clock.elapsedTime;
 
+      // Frame-rate-independent exponential smoothing (silky smooth across 60Hz / 120Hz ProMotion)
+      const smoothFactor = profile.reducedMotion ? 1 : 1 - Math.exp(-9.5 * dt);
       currentProgressRef.current = THREE.MathUtils.lerp(
         currentProgressRef.current,
         targetProgressRef.current,
-        0.2
+        smoothFactor
       );
       const p = currentProgressRef.current;
 
@@ -388,7 +472,7 @@ export const Scroll3DStory: React.FC = () => {
       const advocateExit = Math.max(0, Math.min(1, (p - 0.55) / 0.2));
       const familyPhase = Math.max(0, Math.min(1, (p - 0.72) / 0.24));
 
-      // Consistent Father
+      // Borrower
       if (rigs.father) {
         rigs.father.mixer.update(dt);
         if (p < 0.22) playClip(rigs.father, ['Block (unarmed)', 'Side dodge left']);
@@ -399,23 +483,25 @@ export const Scroll3DStory: React.FC = () => {
 
       // Recovery Agents
       const agentsActive = shieldPhase < 0.96;
-      if (rigs.bouncer1) {
-        rigs.bouncer1.root.visible = agentsActive;
+      const baseAgentX = camParams.isPortrait ? 0.88 : 1.3;
+      const baseAgentZ = camParams.isPortrait ? 0.2 : 0.35;
+      if (rigs.agent1) {
+        rigs.agent1.root.visible = agentsActive;
         if (agentsActive) {
-          rigs.bouncer1.mixer.update(dt);
-          rigs.bouncer1.root.position.set(-1.3 - shieldPhase * 8.0, 0, 0.35 - shieldPhase * 3.0);
-          if (shieldPhase > 0.12) playClip(rigs.bouncer1, ['Walk', 'Idle']);
-          else playClip(rigs.bouncer1, ['Phone call', 'Talk with gestures']);
+          rigs.agent1.mixer.update(dt);
+          rigs.agent1.root.position.set(-baseAgentX - shieldPhase * 8.0, 0, baseAgentZ - shieldPhase * 3.0);
+          if (shieldPhase > 0.12) playClip(rigs.agent1, ['Walk', 'Idle']);
+          else playClip(rigs.agent1, ['Phone call', 'Talk with gestures']);
         }
       }
 
-      if (rigs.bouncer2) {
-        rigs.bouncer2.root.visible = agentsActive;
+      if (rigs.agent2) {
+        rigs.agent2.root.visible = agentsActive;
         if (agentsActive) {
-          rigs.bouncer2.mixer.update(dt);
-          rigs.bouncer2.root.position.set(1.3 + shieldPhase * 8.0, 0, 0.35 - shieldPhase * 3.0);
-          if (shieldPhase > 0.12) playClip(rigs.bouncer2, ['Walk', 'Idle']);
-          else playClip(rigs.bouncer2, ['Talk with gestures', 'Phone call']);
+          rigs.agent2.mixer.update(dt);
+          rigs.agent2.root.position.set(baseAgentX + shieldPhase * 8.0, 0, baseAgentZ - shieldPhase * 3.0);
+          if (shieldPhase > 0.12) playClip(rigs.agent2, ['Walk', 'Idle']);
+          else playClip(rigs.agent2, ['Talk with gestures', 'Phone call']);
         }
       }
 
@@ -435,11 +521,12 @@ export const Scroll3DStory: React.FC = () => {
 
       // Wife & Son
       const familyActive = familyPhase > 0.01;
+      const spreadScale = camParams.isPortrait ? 0.72 : 1.0;
       if (rigs.wife) {
         rigs.wife.root.visible = familyActive;
         if (familyActive) {
           rigs.wife.mixer.update(dt);
-          rigs.wife.root.position.x = THREE.MathUtils.lerp(5.8, 0.95, familyPhase);
+          rigs.wife.root.position.x = THREE.MathUtils.lerp(5.8, 0.95 * spreadScale, familyPhase);
           if (familyPhase > 0.1 && familyPhase < 0.85) playClip(rigs.wife, ['Walk', 'Idle']);
           else playClip(rigs.wife, ['Talk with gestures', 'Idle']);
         }
@@ -449,26 +536,28 @@ export const Scroll3DStory: React.FC = () => {
         rigs.son.root.visible = familyActive;
         if (familyActive) {
           rigs.son.mixer.update(dt);
-          rigs.son.root.position.x = THREE.MathUtils.lerp(-6.0, -0.95, familyPhase);
+          rigs.son.root.position.x = THREE.MathUtils.lerp(-6.0, -0.95 * spreadScale, familyPhase);
           if (familyPhase > 0.78) playClip(rigs.son, ['Jump', 'Idle']);
           else if (familyPhase > 0.08) playClip(rigs.son, ['Slouch walk', 'Idle']);
           else playClip(rigs.son, ['Idle']);
         }
       }
 
-      const ringOpacity = shieldPhase * (1 - familyPhase * 0.85) * 0.88;
+      const ringOpacity = shieldPhase * (1 - familyPhase * 0.85) * 0.9;
       shieldRing.visible = ringOpacity > 0.01;
       if (shieldRing.visible) {
         shieldMat.opacity = ringOpacity;
-        shieldRing.scale.setScalar(0.7 + shieldPhase * 0.48);
+        const ringBaseScale = camParams.isPortrait ? 0.58 : 0.7;
+        shieldRing.scale.setScalar(ringBaseScale + shieldPhase * 0.45);
         shieldRing.rotation.z = t * 0.9;
       }
 
-      // Smooth Parallax Camera framed cleanly below header text so heads stay uncropped
-      camera.position.x = Math.sin(p * Math.PI * 1.4) * 0.7;
-      camera.position.y = 1.9 - p * 0.12;
-      camera.position.z = 6.35 - Math.sin(p * Math.PI) * 0.45;
-      camera.lookAt(0, 1.4, 0);
+      // Smooth responsive parallax camera framed cleanly under top text on phones & desktop
+      const parallaxAmp = profile.reducedMotion ? 0 : camParams.isPortrait ? 0.18 : 0.7;
+      camera.position.x = Math.sin(p * Math.PI * 1.4) * parallaxAmp;
+      camera.position.y = camParams.camY - p * 0.1;
+      camera.position.z = camParams.baseZ - Math.sin(p * Math.PI) * 0.4;
+      camera.lookAt(0, camParams.lookAtY, 0);
 
       renderer.render(scene, camera);
     };
@@ -476,12 +565,14 @@ export const Scroll3DStory: React.FC = () => {
     animId = requestAnimationFrame(animate);
 
     const ro = new ResizeObserver(() => {
-      if (!mount) return;
-      const w = mount.clientWidth || window.innerWidth;
-      const h = mount.clientHeight || window.innerHeight;
-      camera.aspect = w / h;
+      if (!mount || disposed) return;
+      width = mount.clientWidth || window.innerWidth;
+      height = mount.clientHeight || window.innerHeight;
+      camParams = computeResponsiveCameraParams(width, height);
+      camera.fov = camParams.fov;
+      camera.aspect = camParams.aspect;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(width, height);
     });
     ro.observe(mount);
 
@@ -494,7 +585,7 @@ export const Scroll3DStory: React.FC = () => {
           animId = requestAnimationFrame(animate);
         }
       },
-      { threshold: 0.05 }
+      { threshold: 0.02 }
     );
     io.observe(mount);
 
@@ -510,7 +601,7 @@ export const Scroll3DStory: React.FC = () => {
         mount.removeChild(renderer.domElement);
       }
     };
-  }, [liteMode]);
+  }, []);
 
   const chapters = [
     {
@@ -536,29 +627,19 @@ export const Scroll3DStory: React.FC = () => {
   ];
 
   const active = chapters[chapterIdx];
+  const loadPct = Math.round((loadedModels / totalModels) * 100);
 
-  if (webglFailed || liteMode) {
+  if (webglUnavailable) {
     return (
       <section ref={containerRef} className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-white border-y border-[#e8e8e4]">
         <div className="max-w-5xl mx-auto space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="text-[11px] font-mono-num font-bold px-3 py-1 rounded-full bg-[#AADF37] border border-[#141414]">
-                FAST STORY MODE
-              </span>
-              <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#141414] mt-2">
-                How LoanMukti Ends Recovery Harassment
-              </h2>
-            </div>
-            {!webglFailed && (
-              <button
-                type="button"
-                onClick={() => setLiteMode(false)}
-                className="btn-3d-light px-4 py-2 text-xs cursor-pointer"
-              >
-                Switch to 3D View
-              </button>
-            )}
+          <div>
+            <span className="text-[11px] font-mono-num font-bold px-3 py-1 rounded-full bg-[#AADF37] border border-[#141414]">
+              LEGAL PROTECTION JOURNEY
+            </span>
+            <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#141414] mt-2">
+              How LoanMukti Ends Recovery Harassment
+            </h2>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {chapters.map((ch) => (
@@ -577,39 +658,33 @@ export const Scroll3DStory: React.FC = () => {
   return (
     <section ref={containerRef} className="relative h-[300vh] bg-white border-b border-[#E7DCC9]">
       <div className="sticky top-16 h-[calc(100vh-4rem)] w-full overflow-hidden bg-white">
-        {/* Live 3D WebGL Parallax Canvas */}
+        {/* Full-Quality Device-Responsive 3D WebGL Parallax Canvas */}
         <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
-        {loadingCount > 0 && (
-          <div className="sr-only" aria-live="polite">
-            Initializing interactive view
+        {/* Subtle non-intrusive loading pill until all characters finish staging */}
+        {loadedModels < totalModels && (
+          <div
+            aria-live="polite"
+            className="absolute top-5 right-4 sm:right-6 z-20 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/95 border border-[#141414]/20 shadow-sm text-[11px] font-mono-num font-bold text-[#141414] pointer-events-none"
+          >
+            <span className="w-2.5 h-2.5 rounded-full border-2 border-[#1f3dff] border-t-transparent animate-spin" />
+            <span>Loading 3D · {loadPct}%</span>
           </div>
         )}
 
-        {/* Lightweight Mode Safety Toggle */}
-        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
-          <button
-            type="button"
-            onClick={() => setLiteMode(true)}
-            className="px-3 py-1.5 rounded-full bg-white/90 border border-[#141414]/25 hover:border-[#141414] text-[11px] font-mono-num font-bold text-[#141414] shadow-sm cursor-pointer"
-          >
-            Fast 2D Mode
-          </button>
-        </div>
-
-        {/* Film-Rule Overlaid Title */}
+        {/* Film-Rule Overlaid Title (compact on mobile so 3D characters never get covered) */}
         <div
-          className={`relative z-10 max-w-4xl mx-auto pt-5 sm:pt-7 px-4 text-center pointer-events-none transition-all duration-300 ${
+          className={`relative z-10 max-w-4xl mx-auto pt-3 sm:pt-7 px-3 sm:px-4 text-center pointer-events-none transition-all duration-300 ${
             textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3'
           }`}
         >
-          <span className="inline-block text-[11px] font-bold uppercase tracking-[0.22em] text-[#5B170E] bg-[#F6EFE2]/95 border border-[#D5B98C] px-4 py-1.5 rounded-full shadow-sm">
+          <span className="inline-block text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] text-[#5B170E] bg-[#F6EFE2]/95 border border-[#D5B98C] px-3 sm:px-4 py-1 sm:py-1.5 rounded-full shadow-sm">
             {active.tag}
           </span>
-          <h2 className="text-3xl sm:text-5xl font-bold text-[#110503] mt-3 tracking-tight leading-tight">
+          <h2 className="text-2xl sm:text-5xl font-bold text-[#110503] mt-2 sm:mt-3 tracking-tight leading-tight">
             {active.title}
           </h2>
-          <p className="text-sm sm:text-base text-[#675440] mt-2 max-w-xl mx-auto bg-white/80 backdrop-blur-sm px-3 py-1 rounded-full">
+          <p className="text-xs sm:text-base text-[#675440] mt-1.5 sm:mt-2 max-w-xl mx-auto bg-white/80 backdrop-blur-sm px-3 py-1 rounded-full">
             {active.desc}
           </p>
         </div>

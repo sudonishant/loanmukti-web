@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, X, Send, Bot, User, ArrowRight, ShieldAlert, Trash2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { getSavedSession } from '../lib/session';
 
 interface Message {
@@ -288,6 +288,14 @@ export const AiDebtAdvisor: React.FC = () => {
       setIsTyping(false);
     }, 280);
   };
+
+  const { pathname } = useLocation();
+  const hideOnPortalRoutes =
+    pathname.startsWith('/admin') || pathname.startsWith('/portal') || pathname.startsWith('/login');
+
+  if (hideOnPortalRoutes) {
+    return null;
+  }
 
   return (
     <div className="fixed bottom-20 right-4 lg:bottom-5 lg:right-5 z-50">

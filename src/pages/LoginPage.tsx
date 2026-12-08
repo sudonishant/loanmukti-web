@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ShieldCheck,
@@ -27,6 +27,7 @@ import { trackEvent } from '../lib/analytics';
 
 interface LoginPageProps {
   onLoginSuccess: (session: AuthSession) => void;
+  activeAdminSession?: AuthSession | null;
 }
 
 function formatNameFromEmail(email: string): string {
@@ -48,7 +49,10 @@ const LOAN_TYPE_OPTIONS = [
   'Multiple Unsecured Loans',
 ];
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({
+  onLoginSuccess,
+  activeAdminSession,
+}) => {
   const navigate = useNavigate();
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [step, setStep] = useState<'form' | 'otp'>('form');
@@ -275,6 +279,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
           animate={{ opacity: 1, y: 0 }}
           className="lg:col-span-7 ink-card p-6 sm:p-10 space-y-6"
         >
+          {activeAdminSession && (
+            <div className="rounded-2xl border-2 border-[#141414] bg-[#fff4d6] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[#141414]">
+                Admin session is active — borrower login will automatically sign out Admin.
+              </span>
+              <Link
+                to="/admin"
+                className="font-mono-num font-bold underline text-[#1f3dff] shrink-0"
+              >
+                Return to Admin Panel →
+              </Link>
+            </div>
+          )}
+
           {/* Premium Segmented Mode Switcher */}
           <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#f2f2f0] border-2 border-[#141414]">
             <button
