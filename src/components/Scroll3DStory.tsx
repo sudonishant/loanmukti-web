@@ -20,7 +20,7 @@ interface DeviceProfile {
 function detectDeviceProfile(): DeviceProfile {
   if (typeof window === 'undefined') {
     return {
-      pixelRatio: 1.5,
+      pixelRatio: 1.35,
       maxAnisotropy: 4,
       reducedMotion: false,
       isLowMemory: false,
@@ -32,15 +32,15 @@ function detectDeviceProfile(): DeviceProfile {
   const cores = nav.hardwareConcurrency || 4;
   const isLowMemory = memory <= 2 || cores <= 2;
   const dpr = window.devicePixelRatio || 1;
-  // Crisp Retina / HDPI up to 2x on standard devices (1.5x on <=2GB devices); avoids unnecessary 3x-4x GPU overdraw
-  const pixelRatio = Math.min(dpr, isLowMemory ? 1.5 : 2);
+  // Crisp HDPI cap (1.5x max; 1.2x on low-RAM phones) preserves razor-sharp edges without 4x pixel overdraw stalls
+  const pixelRatio = Math.min(dpr, isLowMemory ? 1.2 : 1.5);
   const reducedMotion = Boolean(
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 
   return {
     pixelRatio,
-    maxAnisotropy: isLowMemory ? 2 : 8,
+    maxAnisotropy: isLowMemory ? 2 : 4,
     reducedMotion,
     isLowMemory,
   };
@@ -92,38 +92,57 @@ function playClip(rig: LoadedRig | null, preferredNames: string[]) {
 }
 
 /**
- * Preserves full PBR materials (normalMap, roughnessMap, metalnessMap, diffuse)
- * while enabling sharp anisotropic texture filtering and subtle tint variations cleanly.
+ * Keeps full PBR MeshStandardMaterial look (sharp diffuse colors, ACESFilmic lighting, fabric depth)
+ * while trimming redundant multi-pass tangent normal/roughness/metalness lookups that stall shader compile & GPUs.
+ * Also reuses a material map per rig so duplicate characters don't trigger redundant shader compilations.
  */
-function enhanceModelMaterials(
+function prepareRigMaterials(
   root: THREE.Object3D,
   anisotropy: number,
   hueShift?: number
 ) {
+  const convertedCache = new Map<THREE.Material, THREE.Material>();
+
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh) return;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
-    mesh.frustumCulled = false;
+    mesh.frustumCulled = true;
 
-    const enhance = (mat: THREE.Material): THREE.Material => {
-      const cloned = mat.clone() as THREE.MeshStandardMaterial;
-      if (hueShift && cloned.color) {
-        cloned.color.offsetHSL(hueShift, 0.2, 0.06);
+    const toFastPbr = (mat: THREE.Material): THREE.Material => {
+      const hit = convertedCache.get(mat);
+      if (hit) return hit;
+
+      const src = mat as THREE.MeshStandardMaterial;
+      const baseColor = src.color ? src.color.clone() : new THREE.Color(0xffffff);
+      if (hueShift) {
+        baseColor.offsetHSL(hueShift, 0.2, 0.06);
       }
-      [cloned.map, cloned.normalMap, cloned.roughnessMap, cloned.metalnessMap].forEach((tex) => {
-        if (tex) {
-          tex.anisotropy = anisotropy;
-        }
+
+      if (src.map) {
+        src.map.anisotropy = anisotropy;
+      }
+
+      const fastStd = new THREE.MeshStandardMaterial({
+        color: baseColor,
+        map: src.map || null,
+        roughness: src.roughness !== undefined ? Math.max(0.55, Math.min(0.88, src.roughness)) : 0.74,
+        metalness: src.metalness !== undefined ? Math.min(0.18, src.metalness) : 0.06,
+        transparent: src.transparent,
+        opacity: src.opacity,
+        alphaTest: src.alphaTest,
+        side: src.side,
       });
-      return cloned;
+
+      convertedCache.set(mat, fastStd);
+      return fastStd;
     };
 
     if (Array.isArray(mesh.material)) {
-      mesh.material = mesh.material.map(enhance);
+      mesh.material = mesh.material.map(toFastPbr);
     } else if (mesh.material) {
-      mesh.material = enhance(mesh.material);
+      mesh.material = toFastPbr(mesh.material);
     }
   });
 }
@@ -138,7 +157,7 @@ function buildRigFromClone(
   hueShift?: number
 ): LoadedRig {
   const cloned = SkeletonUtils.clone(sourceScene);
-  enhanceModelMaterials(cloned, anisotropy, hueShift);
+  prepareRigMaterials(cloned, anisotropy, hueShift);
   cloned.position.set(...pos);
   cloned.rotation.y = rotY;
   cloned.scale.setScalar(scale);
@@ -152,21 +171,25 @@ function buildRigFromClone(
   return { root: cloned, mixer, actions, currentAction: '' };
 }
 
-function disposeObject3D(root: THREE.Object3D) {
-  root.traverse((obj) => {
+/**
+ * Cleans up per-instance Material wrappers and AnimationMixer roots WITHOUT disposing
+ * source GLTF geometries or textures that live inside glbCache's shared parsedCache.
+ */
+function cleanupRigInstance(rig: LoadedRig | null) {
+  if (!rig) return;
+  rig.mixer.stopAllAction();
+  rig.mixer.uncacheRoot(rig.root);
+
+  const seenMats = new Set<THREE.Material>();
+  rig.root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    if (mesh.geometry) mesh.geometry.dispose();
+    if (!mesh.isMesh || !mesh.material) return;
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     mats.forEach((m) => {
-      if (!m) return;
-      const std = m as THREE.MeshStandardMaterial;
-      [std.map, std.normalMap, std.roughnessMap, std.metalnessMap, std.aoMap, std.emissiveMap].forEach(
-        (tex) => {
-          if (tex) tex.dispose();
-        }
-      );
-      m.dispose();
+      if (m && !seenMats.has(m)) {
+        seenMats.add(m);
+        m.dispose();
+      }
     });
   });
 }
@@ -175,7 +198,6 @@ function computeResponsiveCameraParams(width: number, height: number) {
   const aspect = Math.max(0.42, width / Math.max(height, 1));
   const isPortrait = aspect < 0.85;
   const fov = isPortrait ? 42 : 40;
-  // Pull back cleanly on portrait phones while keeping characters large, centered, and clear of top text & bottom dock
   const baseZ = isPortrait ? Math.min(8.4, 6.45 + (0.85 - aspect) * 3.8) : 6.35;
   const lookAtY = isPortrait ? 1.22 : 1.38;
   const camY = isPortrait ? 1.95 : 1.9;
@@ -189,6 +211,8 @@ export const Scroll3DStory: React.FC = () => {
   const currentProgressRef = useRef(0);
   const lastChapterRef = useRef(0);
   const lastTextVisibleRef = useRef(true);
+  const scrollDirtyRef = useRef(true);
+  const lastScrollTsRef = useRef(0);
 
   const [chapterIdx, setChapterIdx] = useState(0);
   const [textVisible, setTextVisible] = useState(true);
@@ -197,12 +221,278 @@ export const Scroll3DStory: React.FC = () => {
 
   const totalModels = 5;
 
+  // Lightweight passive listener: NEVER computes getBoundingClientRect inside scroll events (zero forced reflow)
   useEffect(() => {
-    const handleScroll = () => {
-      if (!containerRef.current) return;
+    const onScroll = () => {
+      scrollDirtyRef.current = true;
+      lastScrollTsRef.current = performance.now();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return;
+
+    const profile = detectDeviceProfile();
+    let width = mount.clientWidth || window.innerWidth;
+    let height = mount.clientHeight || window.innerHeight;
+    let camParams = computeResponsiveCameraParams(width, height);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xffffff);
+
+    const camera = new THREE.PerspectiveCamera(camParams.fov, camParams.aspect, 0.2, 45);
+    camera.position.set(0, camParams.camY, camParams.baseZ);
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        stencil: false,
+        depth: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
+
+    const anisotropy = Math.min(profile.maxAnisotropy, renderer.capabilities.getMaxAnisotropy() || 1);
+    renderer.setPixelRatio(profile.pixelRatio);
+    renderer.setSize(width, height);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    // Guarantee pointer/touch scroll events pass straight through to the page cleanly
+    renderer.domElement.style.pointerEvents = 'none';
+    renderer.domElement.style.touchAction = 'pan-y';
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      setWebglUnavailable(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    mount.appendChild(renderer.domElement);
+
+    // Bright White Studio Lighting with Warm Gold Fill (preserves full visual richness)
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xe7dcc9, 1.45));
+    const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.55);
+    keyLight.position.set(4, 7, 6);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xd5b98c, 0.8);
+    fillLight.position.set(-5, 4, 3);
+    scene.add(fillLight);
+
+    // Warm Pedestal Floor
+    const floorGeom = new THREE.CircleGeometry(4.8, 64);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0xf6efe2, roughness: 0.95 });
+    const floor = new THREE.Mesh(floorGeom, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    // Golden 3D Legal Shield Ring
+    const shieldGeom = new THREE.TorusGeometry(1.45, 0.06, 18, 64);
+    const shieldMat = new THREE.MeshStandardMaterial({
+      color: 0xd5b98c,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.35,
+      transparent: true,
+      opacity: 0,
+      roughness: 0.2,
+      metalness: 0.8,
+    });
+    const shieldRing = new THREE.Mesh(shieldGeom, shieldMat);
+    shieldRing.position.set(0, camParams.isPortrait ? 1.12 : 0.94, 0.9);
+    scene.add(shieldRing);
+
+    const rigs: {
+      father: LoadedRig | null;
+      agent1: LoadedRig | null;
+      agent2: LoadedRig | null;
+      advocate: LoadedRig | null;
+      wife: LoadedRig | null;
+      son: LoadedRig | null;
+    } = {
+      father: null,
+      agent1: null,
+      agent2: null,
+      advocate: null,
+      wife: null,
+      son: null,
+    };
+
+    let disposed = false;
+
+    const loadProgressively = async () => {
+      const yieldFrame = () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => resolve());
+        });
+
+      const compileRigAsync = async (root: THREE.Object3D) => {
+        if (disposed) return;
+        try {
+          await renderer.compileAsync(root, camera, scene);
+        } catch {
+          // safe fallback if KHR_parallel_shader_compile unsupported
+        }
+      };
+
+      // 1. Borrower (Father)
+      try {
+        const gltf = await loadCachedGLTF('/models/father_male/The_Airline_Pilot.glb');
+        if (disposed) return;
+        const father = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 0], 0, 1.02, anisotropy);
+        playClip(father, ['Block (unarmed)', 'Side dodge left', 'Talk with gestures', 'Idle']);
+        await compileRigAsync(father.root);
+        if (disposed) {
+          cleanupRigInstance(father);
+          return;
+        }
+        rigs.father = father;
+        scene.add(father.root);
+      } catch {
+        // continue
+      }
+      if (disposed) return;
+      setLoadedModels(1);
+      await yieldFrame();
+
+      // 2. Both Recovery Agents
+      try {
+        const gltf = await loadCachedGLTF('/models/agent/The_Bodyguard.glb');
+        if (disposed) return;
+        const agentSpread = camParams.isPortrait ? 0.88 : 1.3;
+        const agentZ = camParams.isPortrait ? 0.2 : 0.35;
+        const agent1 = buildRigFromClone(
+          gltf.scene,
+          gltf.animations,
+          [-agentSpread, 0, agentZ],
+          0.72,
+          1.0,
+          anisotropy
+        );
+        playClip(agent1, ['Phone call', 'Talk with gestures', 'Idle']);
+        await compileRigAsync(agent1.root);
+        if (disposed) {
+          cleanupRigInstance(agent1);
+          return;
+        }
+        rigs.agent1 = agent1;
+        scene.add(agent1.root);
+
+        await yieldFrame();
+        if (disposed) return;
+
+        const agent2 = buildRigFromClone(
+          gltf.scene,
+          gltf.animations,
+          [agentSpread, 0, agentZ],
+          -0.72,
+          1.0,
+          anisotropy,
+          0.55
+        );
+        playClip(agent2, ['Talk with gestures', 'Phone call', 'Idle']);
+        await compileRigAsync(agent2.root);
+        if (disposed) {
+          cleanupRigInstance(agent2);
+          return;
+        }
+        rigs.agent2 = agent2;
+        scene.add(agent2.root);
+      } catch {
+        // continue
+      }
+      if (disposed) return;
+      setLoadedModels(2);
+      await yieldFrame();
+
+      // 3. LoanMukti Advocate (pre-compiled asynchronously before Chapter 2 so transitions never stall!)
+      try {
+        const gltf = await loadCachedGLTF('/models/advocate/The_Corporate_High-Flier.glb');
+        if (disposed) return;
+        const adv = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 5.8], Math.PI, 1.0, anisotropy);
+        playClip(adv, ['Talk with gestures', 'Idle']);
+        await compileRigAsync(adv.root);
+        if (disposed) {
+          cleanupRigInstance(adv);
+          return;
+        }
+        adv.root.visible = false;
+        rigs.advocate = adv;
+        scene.add(adv.root);
+      } catch {
+        // continue
+      }
+      if (disposed) return;
+      setLoadedModels(3);
+      await yieldFrame();
+
+      // 4. Wife (pre-compiled asynchronously before Chapter 4)
+      try {
+        const gltf = await loadCachedGLTF('/models/wife/The_Female_Executive.glb');
+        if (disposed) return;
+        const wife = buildRigFromClone(gltf.scene, gltf.animations, [5.8, 0, 0.1], -0.3, 0.96, anisotropy);
+        playClip(wife, ['Idle', 'Talk with gestures']);
+        await compileRigAsync(wife.root);
+        if (disposed) {
+          cleanupRigInstance(wife);
+          return;
+        }
+        wife.root.visible = false;
+        rigs.wife = wife;
+        scene.add(wife.root);
+      } catch {
+        // continue
+      }
+      if (disposed) return;
+      setLoadedModels(4);
+      await yieldFrame();
+
+      // 5. Son (pre-compiled asynchronously before Chapter 4)
+      try {
+        const gltf = await loadCachedGLTF('/models/borrower/The_Resort_Guest.glb');
+        if (disposed) return;
+        const son = buildRigFromClone(gltf.scene, gltf.animations, [-6.0, 0, 0.45], 0.35, 0.62, anisotropy);
+        playClip(son, ['Idle']);
+        await compileRigAsync(son.root);
+        if (disposed) {
+          cleanupRigInstance(son);
+          return;
+        }
+        son.root.visible = false;
+        rigs.son = son;
+        scene.add(son.root);
+      } catch {
+        // continue
+      }
+      if (disposed) return;
+      setLoadedModels(5);
+    };
+
+    void loadProgressively();
+
+    const clock = new THREE.Clock();
+    let animId = 0;
+    let isVisible = true;
+    let idleAccum = 0;
+
+    const updateScrollState = () => {
+      if (!scrollDirtyRef.current || !containerRef.current) return;
+      scrollDirtyRef.current = false;
+
       const rect = containerRef.current.getBoundingClientRect();
       const scrollable = rect.height - window.innerHeight;
       if (scrollable <= 0) return;
+
       const raw = -rect.top / scrollable;
       const p = Math.max(0, Math.min(1, raw));
       targetProgressRef.current = p;
@@ -228,239 +518,30 @@ export const Scroll3DStory: React.FC = () => {
       }
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  useEffect(() => {
-    const mount = mountRef.current;
-    if (!mount) return;
-
-    const profile = detectDeviceProfile();
-    let width = mount.clientWidth || window.innerWidth;
-    let height = mount.clientHeight || window.innerHeight;
-    let camParams = computeResponsiveCameraParams(width, height);
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xffffff);
-
-    const camera = new THREE.PerspectiveCamera(camParams.fov, camParams.aspect, 0.2, 45);
-    camera.position.set(0, camParams.camY, camParams.baseZ);
-
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: false,
-        powerPreference: 'high-performance',
-      });
-    } catch {
-      setWebglUnavailable(true);
-      return;
-    }
-
-    const anisotropy = Math.min(profile.maxAnisotropy, renderer.capabilities.getMaxAnisotropy() || 1);
-    renderer.setPixelRatio(profile.pixelRatio);
-    renderer.setSize(width, height);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-      setWebglUnavailable(true);
-    };
-    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
-    mount.appendChild(renderer.domElement);
-
-    // Bright White Studio Lighting with Warm Gold Fill (matches golden shield circle)
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xe7dcc9, 1.45));
-    const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.55);
-    keyLight.position.set(4, 7, 6);
-    scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xd5b98c, 0.8);
-    fillLight.position.set(-5, 4, 3);
-    scene.add(fillLight);
-
-    // Warm Pedestal Floor
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(4.8, 64),
-      new THREE.MeshStandardMaterial({ color: 0xf6efe2, roughness: 0.95 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    scene.add(floor);
-
-    // Original Golden 3D Legal Shield Ring
-    const shieldMat = new THREE.MeshStandardMaterial({
-      color: 0xd5b98c,
-      emissive: 0xb45309,
-      emissiveIntensity: 0.35,
-      transparent: true,
-      opacity: 0,
-      roughness: 0.2,
-      metalness: 0.8,
-    });
-    const shieldRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.06, 18, 64), shieldMat);
-    shieldRing.position.set(0, camParams.isPortrait ? 1.12 : 0.94, 0.9);
-    scene.add(shieldRing);
-
-    const rigs: {
-      father: LoadedRig | null;
-      agent1: LoadedRig | null;
-      agent2: LoadedRig | null;
-      advocate: LoadedRig | null;
-      wife: LoadedRig | null;
-      son: LoadedRig | null;
-    } = {
-      father: null,
-      agent1: null,
-      agent2: null,
-      advocate: null,
-      wife: null,
-      son: null,
-    };
-
-    let disposed = false;
-
-    const loadProgressively = async () => {
-      const nextPaintFrame = () =>
-        new Promise<void>((resolve) => {
-          requestAnimationFrame(() => setTimeout(resolve, 16));
-        });
-
-      const warmCompile = () => {
-        if (!disposed) {
-          try {
-            renderer.compile(scene, camera);
-          } catch {
-            // ignore compile errors on older contexts
-          }
-        }
-      };
-
-      // 1. Borrower (Father)
-      try {
-        const gltf = await loadCachedGLTF('/models/father_male/The_Airline_Pilot.glb');
-        if (disposed) return;
-        const father = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 0], 0, 1.02, anisotropy);
-        playClip(father, ['Block (unarmed)', 'Side dodge left', 'Talk with gestures', 'Idle']);
-        rigs.father = father;
-        scene.add(father.root);
-        warmCompile();
-      } catch {
-        // continue
-      }
-      if (disposed) return;
-      setLoadedModels(1);
-      await nextPaintFrame();
-
-      // 2. Both Recovery Agents preserved at full quality across all devices (compact triangular spacing on phones)
-      try {
-        const gltf = await loadCachedGLTF('/models/agent/The_Bodyguard.glb');
-        if (disposed) return;
-        const agentSpread = camParams.isPortrait ? 0.88 : 1.3;
-        const agentZ = camParams.isPortrait ? 0.2 : 0.35;
-        const agent1 = buildRigFromClone(
-          gltf.scene,
-          gltf.animations,
-          [-agentSpread, 0, agentZ],
-          0.72,
-          1.0,
-          anisotropy
-        );
-        playClip(agent1, ['Phone call', 'Talk with gestures', 'Idle']);
-        rigs.agent1 = agent1;
-        scene.add(agent1.root);
-
-        const agent2 = buildRigFromClone(
-          gltf.scene,
-          gltf.animations,
-          [agentSpread, 0, agentZ],
-          -0.72,
-          1.0,
-          anisotropy,
-          0.55
-        );
-        playClip(agent2, ['Talk with gestures', 'Phone call', 'Idle']);
-        rigs.agent2 = agent2;
-        scene.add(agent2.root);
-        warmCompile();
-      } catch {
-        // continue
-      }
-      if (disposed) return;
-      setLoadedModels(2);
-      await nextPaintFrame();
-
-      // 3. LoanMukti Advocate
-      try {
-        const gltf = await loadCachedGLTF('/models/advocate/The_Corporate_High-Flier.glb');
-        if (disposed) return;
-        const adv = buildRigFromClone(gltf.scene, gltf.animations, [0, 0, 5.8], Math.PI, 1.0, anisotropy);
-        playClip(adv, ['Talk with gestures', 'Idle']);
-        adv.root.visible = false;
-        rigs.advocate = adv;
-        scene.add(adv.root);
-        warmCompile();
-      } catch {
-        // continue
-      }
-      if (disposed) return;
-      setLoadedModels(3);
-      await nextPaintFrame();
-
-      // 4. Wife
-      try {
-        const gltf = await loadCachedGLTF('/models/wife/The_Female_Executive.glb');
-        if (disposed) return;
-        const wife = buildRigFromClone(gltf.scene, gltf.animations, [5.8, 0, 0.1], -0.3, 0.96, anisotropy);
-        playClip(wife, ['Idle', 'Talk with gestures']);
-        wife.root.visible = false;
-        rigs.wife = wife;
-        scene.add(wife.root);
-      } catch {
-        // continue
-      }
-      if (disposed) return;
-      setLoadedModels(4);
-      await nextPaintFrame();
-
-      // 5. Son
-      try {
-        const gltf = await loadCachedGLTF('/models/borrower/The_Resort_Guest.glb');
-        if (disposed) return;
-        const son = buildRigFromClone(gltf.scene, gltf.animations, [-6.0, 0, 0.45], 0.35, 0.62, anisotropy);
-        playClip(son, ['Idle']);
-        son.root.visible = false;
-        rigs.son = son;
-        scene.add(son.root);
-        warmCompile();
-      } catch {
-        // continue
-      }
-      if (disposed) return;
-      setLoadedModels(5);
-    };
-
-    void loadProgressively();
-
-    const clock = new THREE.Clock();
-    let animId = 0;
-    let isVisible = true;
-
-    const animate = () => {
+    const animate = (now = 0) => {
       if (!isVisible || disposed) return;
       animId = requestAnimationFrame(animate);
 
-      const dt = Math.min(Math.max(clock.getDelta(), 0.001), 0.05);
-      const t = clock.elapsedTime;
+      updateScrollState();
 
-      // Frame-rate-independent exponential smoothing (silky smooth across 60Hz / 120Hz ProMotion)
-      const smoothFactor = profile.reducedMotion ? 1 : 1 - Math.exp(-9.5 * dt);
+      const rawDt = Math.min(Math.max(clock.getDelta(), 0.001), 0.06);
+      const isActivelyScrolling =
+        now - lastScrollTsRef.current < 350 ||
+        Math.abs(targetProgressRef.current - currentProgressRef.current) > 0.0015;
+
+      // Full native 60fps during any scroll movement; calm steady 30fps while idle so GPU queues never backlog
+      let stepDt = rawDt;
+      if (!isActivelyScrolling) {
+        idleAccum += rawDt;
+        if (idleAccum < 0.032) return;
+        stepDt = Math.min(idleAccum, 0.06);
+        idleAccum = 0;
+      } else {
+        idleAccum = 0;
+      }
+
+      const t = clock.elapsedTime;
+      const smoothFactor = profile.reducedMotion ? 1 : 1 - Math.exp(-10 * stepDt);
       currentProgressRef.current = THREE.MathUtils.lerp(
         currentProgressRef.current,
         targetProgressRef.current,
@@ -474,7 +555,7 @@ export const Scroll3DStory: React.FC = () => {
 
       // Borrower
       if (rigs.father) {
-        rigs.father.mixer.update(dt);
+        rigs.father.mixer.update(stepDt);
         if (p < 0.22) playClip(rigs.father, ['Block (unarmed)', 'Side dodge left']);
         else if (p < 0.52) playClip(rigs.father, ['Talk with gestures', 'Idle']);
         else if (p < 0.78) playClip(rigs.father, ['Handshake', 'Talk with gestures']);
@@ -488,7 +569,7 @@ export const Scroll3DStory: React.FC = () => {
       if (rigs.agent1) {
         rigs.agent1.root.visible = agentsActive;
         if (agentsActive) {
-          rigs.agent1.mixer.update(dt);
+          rigs.agent1.mixer.update(stepDt);
           rigs.agent1.root.position.set(-baseAgentX - shieldPhase * 8.0, 0, baseAgentZ - shieldPhase * 3.0);
           if (shieldPhase > 0.12) playClip(rigs.agent1, ['Walk', 'Idle']);
           else playClip(rigs.agent1, ['Phone call', 'Talk with gestures']);
@@ -498,7 +579,7 @@ export const Scroll3DStory: React.FC = () => {
       if (rigs.agent2) {
         rigs.agent2.root.visible = agentsActive;
         if (agentsActive) {
-          rigs.agent2.mixer.update(dt);
+          rigs.agent2.mixer.update(stepDt);
           rigs.agent2.root.position.set(baseAgentX + shieldPhase * 8.0, 0, baseAgentZ - shieldPhase * 3.0);
           if (shieldPhase > 0.12) playClip(rigs.agent2, ['Walk', 'Idle']);
           else playClip(rigs.agent2, ['Talk with gestures', 'Phone call']);
@@ -510,7 +591,7 @@ export const Scroll3DStory: React.FC = () => {
       if (rigs.advocate) {
         rigs.advocate.root.visible = advActive;
         if (advActive) {
-          rigs.advocate.mixer.update(dt);
+          rigs.advocate.mixer.update(stepDt);
           const advZ = THREE.MathUtils.lerp(5.8, 1.15, shieldPhase) + advocateExit * 5.0;
           const advX = advocateExit * -3.8;
           rigs.advocate.root.position.set(advX, 0, advZ);
@@ -525,7 +606,7 @@ export const Scroll3DStory: React.FC = () => {
       if (rigs.wife) {
         rigs.wife.root.visible = familyActive;
         if (familyActive) {
-          rigs.wife.mixer.update(dt);
+          rigs.wife.mixer.update(stepDt);
           rigs.wife.root.position.x = THREE.MathUtils.lerp(5.8, 0.95 * spreadScale, familyPhase);
           if (familyPhase > 0.1 && familyPhase < 0.85) playClip(rigs.wife, ['Walk', 'Idle']);
           else playClip(rigs.wife, ['Talk with gestures', 'Idle']);
@@ -535,7 +616,7 @@ export const Scroll3DStory: React.FC = () => {
       if (rigs.son) {
         rigs.son.root.visible = familyActive;
         if (familyActive) {
-          rigs.son.mixer.update(dt);
+          rigs.son.mixer.update(stepDt);
           rigs.son.root.position.x = THREE.MathUtils.lerp(-6.0, -0.95 * spreadScale, familyPhase);
           if (familyPhase > 0.78) playClip(rigs.son, ['Jump', 'Idle']);
           else if (familyPhase > 0.08) playClip(rigs.son, ['Slouch walk', 'Idle']);
@@ -574,6 +655,7 @@ export const Scroll3DStory: React.FC = () => {
       camera.aspect = camParams.aspect;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
+      scrollDirtyRef.current = true;
     });
     ro.observe(mount);
 
@@ -583,10 +665,11 @@ export const Scroll3DStory: React.FC = () => {
         isVisible = entry.isIntersecting;
         if (isVisible && !wasVisible && !disposed) {
           clock.getDelta();
+          scrollDirtyRef.current = true;
           animId = requestAnimationFrame(animate);
         }
       },
-      { threshold: 0.02 }
+      { threshold: 0.01 }
     );
     io.observe(mount);
 
@@ -596,7 +679,16 @@ export const Scroll3DStory: React.FC = () => {
       ro.disconnect();
       io.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
-      disposeObject3D(scene);
+      cleanupRigInstance(rigs.father);
+      cleanupRigInstance(rigs.agent1);
+      cleanupRigInstance(rigs.agent2);
+      cleanupRigInstance(rigs.advocate);
+      cleanupRigInstance(rigs.wife);
+      cleanupRigInstance(rigs.son);
+      floorGeom.dispose();
+      floorMat.dispose();
+      shieldGeom.dispose();
+      shieldMat.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
         mount.removeChild(renderer.domElement);
@@ -659,8 +751,8 @@ export const Scroll3DStory: React.FC = () => {
   return (
     <section ref={containerRef} className="relative h-[300vh] bg-white border-b border-[#E7DCC9]">
       <div className="sticky top-16 h-[calc(100vh-4rem)] w-full overflow-hidden bg-white">
-        {/* Full-Quality Device-Responsive 3D WebGL Parallax Canvas */}
-        <div ref={mountRef} className="absolute inset-0 w-full h-full" />
+        {/* Smooth Zero-Blocking WebGL Parallax Canvas */}
+        <div ref={mountRef} className="absolute inset-0 w-full h-full pointer-events-none touch-pan-y" />
 
         {/* Subtle non-intrusive loading pill until all characters finish staging */}
         {loadedModels < totalModels && (

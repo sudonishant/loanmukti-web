@@ -202,21 +202,6 @@ export const HomePage: React.FC = () => {
     },
   ];
 
-  const lenderEntities = [
-    'HDFC Bank',
-    'ICICI Bank',
-    'SBI Card',
-    'Axis Bank',
-    'Kotak Mahindra',
-    'IndusInd Bank',
-    'RBL Bank',
-    'Bajaj Finserv',
-    'KreditBee',
-    'Navi Finserv',
-    'MoneyView',
-    'Kissht / Instant Apps',
-  ];
-
   const faqs = [
     {
       q: 'Does LoanMukti provide loans?',
@@ -288,42 +273,6 @@ export const HomePage: React.FC = () => {
               RBI-aligned legal debt resolution &amp; anti-harassment shield across India.{' '}
               <span className="font-bold text-[#141414]">We do not provide loans.</span>
             </p>
-
-            {/* Primary Hero CTAs */}
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <Link to="/login?mode=signup" className="btn-3d-blue px-6 py-3 text-xs sm:text-sm">
-                Start Free Case Review <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link to="/tools" className="btn-3d-light px-5 py-3 text-xs sm:text-sm">
-                Free CIBIL &amp; OTS Tools
-              </Link>
-              <a
-                href="https://wa.me/919263957364?text=Hello%20LoanMukti%2C%20I%20need%20confidential%20help%20with%20recovery%20harassment%20and%20debt%20waiver."
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-3d-dark px-5 py-3 text-xs sm:text-sm"
-              >
-                <MessageCircle className="w-4 h-4 text-[#AADF37]" /> WhatsApp Legal Desk
-              </a>
-            </div>
-
-            {/* Trust Badges Strip */}
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1.5">
-              {[
-                'RBI Fair Practices Aligned',
-                'Advocate-Backed Notices',
-                'Pan-India Coverage',
-                'DPDP 2023 Confidential',
-              ].map((badge) => (
-                <span
-                  key={badge}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-[#141414]/25 text-[11px] font-mono-num font-bold text-[#141414] shadow-sm"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#1aa451]" />
-                  {badge}
-                </span>
-              ))}
-            </div>
           </motion.div>
 
           {/* Centerpiece Interactive 3D Legal Shield Card */}
@@ -456,33 +405,6 @@ export const HomePage: React.FC = () => {
             </motion.span>
           </motion.p>
         </motion.div>
-      </section>
-
-      {/* 2B. SUPPORTED BANKS, CREDIT CARDS & NBFC APPS COVERAGE STRIP */}
-      <section className="py-10 sm:py-12 px-4 sm:px-6 lg:px-8 border-y border-[#e8e8e4] bg-[#fafaf9]">
-        <div className="max-w-7xl mx-auto text-center space-y-5">
-          <div className="space-y-1">
-            <span className="text-[11px] font-mono-num font-extrabold uppercase tracking-wider text-[#1f3dff]">
-              OTS NEGOTIATION &amp; HARASSMENT SHIELD COVERAGE
-            </span>
-            <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#141414]">
-              Handling Unsecured Loans, Credit Cards &amp; App Recovery Cases Across India
-            </h3>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-            {lenderEntities.map((entity) => (
-              <span
-                key={entity}
-                className="px-4 py-2 rounded-full bg-white border-2 border-[#141414] shadow-[0_3px_0_#141414] text-xs font-mono-num font-bold text-[#141414]"
-              >
-                {entity}
-              </span>
-            ))}
-          </div>
-          <p className="text-[11px] font-mono-num text-[#6b6b66]">
-            *Independent borrower representation — LoanMukti is not affiliated with or endorsed by any bank or NBFC listed above.
-          </p>
-        </div>
       </section>
 
       {/* 3. GROWTH & DEBT RELIEF ESTIMATOR (DECKERJ #f2f2f0 BENTO TILES) */}

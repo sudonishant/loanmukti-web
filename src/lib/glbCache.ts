@@ -88,9 +88,8 @@ function scheduleIdleWork(cb: () => void, timeout = 1800) {
 }
 
 /**
- * Quietly warms raw GLB binaries into persistent browser CacheStorage first,
- * and pre-parses the opening scene character rigs during idle browser slices so
- * scrolling into the 3D showcase renders smoothly without stutter.
+ * Quietly warms raw GLB binaries into persistent browser CacheStorage sequentially
+ * with zero heavy main-thread geometry/texture parsing until the 3D scene mounts.
  */
 export function preloadAll3DModels(): void {
   if (preloadedStarted) return;
@@ -98,35 +97,15 @@ export function preloadAll3DModels(): void {
 
   const run = async () => {
     await cleanLegacyCaches();
-    // 1. Sequentially download raw GLB buffers into CacheStorage
     for (const url of STORY_3D_MODEL_URLS) {
       try {
         await fetchModelBuffer(url);
       } catch {
         // ignore network hiccup; loadCachedGLTF retries on mount
       }
-      await new Promise((r) => setTimeout(r, 120));
-    }
-
-    // 2. Pre-parse primary opening scene models in idle gaps (skip if low-memory device)
-    const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : null;
-    const isLowMemory = Boolean(nav?.deviceMemory && nav.deviceMemory <= 2);
-    if (isLowMemory) return;
-
-    const priorityUrls = STORY_3D_MODEL_URLS.slice(0, 3);
-    for (const url of priorityUrls) {
-      await new Promise<void>((resolve) => {
-        scheduleIdleWork(async () => {
-          try {
-            await loadCachedGLTF(url);
-          } catch {
-            // ignore
-          }
-          resolve();
-        }, 1200);
-      });
+      await new Promise((r) => setTimeout(r, 150));
     }
   };
 
-  scheduleIdleWork(() => void run(), 1000);
+  scheduleIdleWork(() => void run(), 1200);
 }
