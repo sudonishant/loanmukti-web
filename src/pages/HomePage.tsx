@@ -309,6 +309,7 @@ export const HomePage: React.FC = () => {
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
+                  aria-pressed={missedEmi === 'yes'}
                   onClick={() => setMissedEmi('yes')}
                   className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border-2 transition cursor-pointer ${
                     missedEmi === 'yes'
@@ -320,6 +321,7 @@ export const HomePage: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={missedEmi === 'no'}
                   onClick={() => setMissedEmi('no')}
                   className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border-2 transition cursor-pointer ${
                     missedEmi === 'no'
@@ -438,10 +440,11 @@ export const HomePage: React.FC = () => {
                       <button
                         key={type}
                         type="button"
+                        aria-pressed={debtType === type}
                         onClick={() => setDebtType(type)}
                         className={`px-3.5 py-2 rounded-full text-xs font-bold border-2 transition cursor-pointer ${
                           debtType === type
-                            ? 'bg-[#141414] text-white border-[#141414]'
+                            ? 'bg-[#141414] text-white border-[#141414] shadow-[0_2px_0_#1f3dff]'
                             : 'bg-[#f5f5f3] text-[#141414] border-transparent hover:border-[#141414]'
                         }`}
                       >
@@ -451,28 +454,51 @@ export const HomePage: React.FC = () => {
                   )}
                 </div>
 
-                {/* Slider */}
+                {/* Slider with Live Track Fill */}
                 <div className="space-y-3 pt-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono-num uppercase text-[#6b6b66] font-semibold">
+                    <label
+                      htmlFor="hero-debt-slider"
+                      className="text-xs font-mono-num uppercase text-[#6b6b66] font-semibold"
+                    >
                       Total Unsecured Debt
-                    </span>
+                    </label>
                     <span className="text-2xl sm:text-3xl font-extrabold font-mono-num text-[#1f3dff]">
                       ₹{(debtAmount / 100000).toFixed(1)} Lakhs
                     </span>
                   </div>
                   <input
+                    id="hero-debt-slider"
                     type="range"
+                    aria-label="Total Unsecured Debt"
                     min={100000}
                     max={5000000}
                     step={50000}
                     value={debtAmount}
                     onChange={(e) => setDebtAmount(Number(e.target.value))}
+                    style={{
+                      background: `linear-gradient(to right, #1f3dff ${Math.round(((debtAmount - 100000) / (5000000 - 100000)) * 100)}%, #e8e8e4 ${Math.round(((debtAmount - 100000) / (5000000 - 100000)) * 100)}%)`,
+                    }}
                     className="w-full cursor-pointer"
                   />
-                  <div className="flex justify-between text-[11px] font-mono-num text-[#8c8c87]">
+                  <div className="flex items-center justify-between text-[11px] font-mono-num text-[#6b6b66]">
                     <span>₹1L</span>
-                    <span>₹25L</span>
+                    <div className="flex items-center gap-1.5">
+                      {[300000, 1000000, 2500000, 4000000].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setDebtAmount(preset)}
+                          className={`px-2 py-0.5 rounded-full border text-[10px] font-bold transition cursor-pointer ${
+                            debtAmount === preset
+                              ? 'bg-[#1f3dff] text-white border-[#141414]'
+                              : 'bg-[#f5f5f3] text-[#52524e] border-transparent hover:border-[#141414]'
+                          }`}
+                        >
+                          ₹{preset / 100000}L
+                        </button>
+                      ))}
+                    </div>
                     <span>₹50L</span>
                   </div>
                 </div>
@@ -841,18 +867,23 @@ export const HomePage: React.FC = () => {
               <div key={i} className="ink-card !rounded-2xl overflow-hidden">
                 <button
                   type="button"
+                  aria-expanded={openFaq === i}
+                  aria-controls={`faq-panel-${i}`}
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left font-bold text-sm sm:text-base text-[#141414] cursor-pointer"
+                  className="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left font-bold text-sm sm:text-base text-[#141414] hover:bg-[#fafaf8] transition cursor-pointer"
                 >
                   <span>{f.q}</span>
                   <ChevronDown
-                    className={`w-4 h-4 text-[#1f3dff] transition shrink-0 ml-3 ${
+                    className={`w-4 h-4 text-[#1f3dff] transition-transform duration-200 shrink-0 ml-3 ${
                       openFaq === i ? 'rotate-180' : ''
                     }`}
                   />
                 </button>
                 {openFaq === i && (
-                  <div className="px-5 sm:px-6 pb-5 text-sm text-[#6b6b66] leading-relaxed border-t border-[#e8e8e4] pt-3">
+                  <div
+                    id={`faq-panel-${i}`}
+                    className="px-5 sm:px-6 pb-5 text-sm text-[#52524e] leading-relaxed border-t border-[#e8e8e4] pt-3"
+                  >
                     {f.a}
                   </div>
                 )}

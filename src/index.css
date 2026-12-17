@@ -150,6 +150,40 @@
 
 .btn-3d-light:hover {
   transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 1px #ffffff,
+    0 5px 0 #d0d0ca,
+    0 12px 22px -6px rgba(0, 0, 0, 0.14);
+}
+
+.btn-3d-dark:active,
+.btn-3d-light:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #141414;
+}
+
+/* Accessible keyboard focus rings across interactive controls */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2.5px solid #1f3dff;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .uiverse-pulse-dot::after {
+    animation: none !important;
+  }
+  .ink-pill,
+  .ink-card,
+  .btn-3d-blue,
+  .btn-3d-dark,
+  .btn-3d-light {
+    transition: none !important;
+  }
 }
 
 /* Deckerj Dotted Canvas */

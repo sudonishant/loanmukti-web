@@ -148,7 +148,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, session, adminSession 
       <main className="flex-1 pt-24">{children}</main>
 
       {/* Deckerj-Style Cobalt-Blue Rounded-Top Footer */}
-      <footer className="bg-[#1f3dff] text-white rounded-t-[34px] sm:rounded-t-[44px] pt-14 sm:pt-20 pb-10 px-4 sm:px-6 lg:px-8 mt-10 overflow-hidden">
+      <footer className="bg-[#1f3dff] text-white rounded-t-[34px] sm:rounded-t-[44px] pt-14 sm:pt-20 pb-24 sm:pb-24 px-4 sm:px-6 lg:px-8 mt-10 overflow-hidden">
         <div className="max-w-7xl mx-auto">
           {/* Top Grid: Statement Left + Tilted Status/SLA Cards Right */}
           <div className="grid lg:grid-cols-12 gap-10 items-start pb-12 border-b border-white/20">
