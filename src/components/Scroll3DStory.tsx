@@ -336,7 +336,43 @@ export const Scroll3DStory: React.FC = () => {
           requestAnimationFrame(() => resolve());
         });
 
+      const yieldIdle = () =>
+        new Promise<void>((resolve) => {
+          if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+            (
+              window as unknown as {
+                requestIdleCallback: (fn: () => void, opts?: { timeout: number }) => void;
+              }
+            ).requestIdleCallback(() => resolve(), { timeout: 180 });
+          } else {
+            setTimeout(resolve, 60);
+          }
+        });
+
       const compileRigAsync = async (root: THREE.Object3D) => {
+        if (disposed) return;
+
+        // Pre-upload every unique texture to GPU memory one-by-one so first visibility never freezes
+        const textures = new Set<THREE.Texture>();
+        root.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh || !mesh.material) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((m) => {
+            const std = m as THREE.MeshStandardMaterial;
+            if (std.map) textures.add(std.map);
+          });
+        });
+        for (const tex of textures) {
+          if (disposed) return;
+          try {
+            renderer.initTexture(tex);
+          } catch {
+            // ignore
+          }
+          await yieldFrame();
+        }
+
         if (disposed) return;
         try {
           await renderer.compileAsync(root, camera, scene);
@@ -413,9 +449,9 @@ export const Scroll3DStory: React.FC = () => {
       }
       if (disposed) return;
       setLoadedModels(2);
-      await yieldFrame();
+      await yieldIdle();
 
-      // 3. LoanMukti Advocate (pre-compiled asynchronously before Chapter 2 so transitions never stall!)
+      // 3. DebtStride - Legal Advocate (pre-compiled asynchronously before Chapter 2 so transitions never stall!)
       try {
         const gltf = await loadCachedGLTF('/models/advocate/The_Corporate_High-Flier.glb');
         if (disposed) return;
@@ -434,7 +470,7 @@ export const Scroll3DStory: React.FC = () => {
       }
       if (disposed) return;
       setLoadedModels(3);
-      await yieldFrame();
+      await yieldIdle();
 
       // 4. Wife (pre-compiled asynchronously before Chapter 4)
       try {
@@ -455,7 +491,7 @@ export const Scroll3DStory: React.FC = () => {
       }
       if (disposed) return;
       setLoadedModels(4);
-      await yieldFrame();
+      await yieldIdle();
 
       // 5. Son (pre-compiled asynchronously before Chapter 4)
       try {
@@ -483,7 +519,7 @@ export const Scroll3DStory: React.FC = () => {
     const clock = new THREE.Clock();
     let animId = 0;
     let isVisible = true;
-    let idleAccum = 0;
+    let rafRunning = false;
 
     const updateScrollState = () => {
       if (!scrollDirtyRef.current || !containerRef.current) return;
@@ -518,27 +554,17 @@ export const Scroll3DStory: React.FC = () => {
       }
     };
 
-    const animate = (now = 0) => {
-      if (!isVisible || disposed) return;
+    const animate = () => {
+      if (!isVisible || disposed) {
+        rafRunning = false;
+        return;
+      }
       animId = requestAnimationFrame(animate);
 
       updateScrollState();
 
-      const rawDt = Math.min(Math.max(clock.getDelta(), 0.001), 0.06);
-      const isActivelyScrolling =
-        now - lastScrollTsRef.current < 350 ||
-        Math.abs(targetProgressRef.current - currentProgressRef.current) > 0.0015;
-
-      // Full native 60fps during any scroll movement; calm steady 30fps while idle so GPU queues never backlog
-      let stepDt = rawDt;
-      if (!isActivelyScrolling) {
-        idleAccum += rawDt;
-        if (idleAccum < 0.032) return;
-        stepDt = Math.min(idleAccum, 0.06);
-        idleAccum = 0;
-      } else {
-        idleAccum = 0;
-      }
+      // Locked smooth native 60fps with delta clamp so tab-switch/idle never jumps or hangs
+      const stepDt = Math.min(Math.max(clock.getDelta(), 0.001), 0.05);
 
       const t = clock.elapsedTime;
       const smoothFactor = profile.reducedMotion ? 1 : 1 - Math.exp(-10 * stepDt);
@@ -644,7 +670,14 @@ export const Scroll3DStory: React.FC = () => {
       renderer.render(scene, camera);
     };
 
-    animId = requestAnimationFrame(animate);
+    const startLoop = () => {
+      if (rafRunning || disposed || !isVisible) return;
+      rafRunning = true;
+      clock.getDelta();
+      animId = requestAnimationFrame(animate);
+    };
+
+    startLoop();
 
     const ro = new ResizeObserver(() => {
       if (!mount || disposed) return;
@@ -661,12 +694,13 @@ export const Scroll3DStory: React.FC = () => {
 
     const io = new IntersectionObserver(
       ([entry]) => {
-        const wasVisible = isVisible;
         isVisible = entry.isIntersecting;
-        if (isVisible && !wasVisible && !disposed) {
-          clock.getDelta();
+        if (isVisible && !disposed) {
           scrollDirtyRef.current = true;
-          animId = requestAnimationFrame(animate);
+          startLoop();
+        } else {
+          rafRunning = false;
+          cancelAnimationFrame(animId);
         }
       },
       { threshold: 0.01 }
@@ -703,7 +737,7 @@ export const Scroll3DStory: React.FC = () => {
       desc: 'Recovery agents calling repeatedly & pressuring the stressed borrower.',
     },
     {
-      tag: '02 · ENTER LOANMUKTI SHIELD',
+      tag: '02 · ENTER DEBTSTRIDE - LEGAL SHIELD',
       title: 'Advocate Stops Recovery Agents',
       desc: 'Our RBI 2026 Legal Shield rises — recovery agents step back and retreat.',
     },
@@ -731,7 +765,7 @@ export const Scroll3DStory: React.FC = () => {
               LEGAL PROTECTION JOURNEY
             </span>
             <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#141414] mt-2">
-              How LoanMukti Ends Recovery Harassment
+              How DebtStride - Legal Ends Recovery Harassment
             </h2>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">

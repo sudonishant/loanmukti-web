@@ -98,7 +98,7 @@ export const ToolsWorkspace: React.FC = () => {
       '',
       `Sincerely,`,
       `${safeName}`,
-      `(Generated via LoanMukti Legal-Tech — RBI Borrower Rights Self-Service Tool)`,
+      `(Generated via DebtStride - Legal Legal-Tech — RBI Borrower Rights Self-Service Tool)`,
     ];
 
     let y = 36;
@@ -584,7 +584,7 @@ export const ToolsWorkspace: React.FC = () => {
                       <span className="font-bold">{leadSubmitted.score}</span>
                     </p>
                     <p className="text-xs text-[#675440]">
-                      Your DPDP consent timestamp has been recorded. A LoanMukti counselor will contact you within 2 working hours.
+                      Your DPDP consent timestamp has been recorded. A DebtStride - Legal counselor will contact you within 2 working hours.
                     </p>
                   </div>
                 ) : (
@@ -633,7 +633,7 @@ export const ToolsWorkspace: React.FC = () => {
                         className="mt-0.5 rounded border-[#BD9567] accent-[#5B170E]"
                       />
                       <span>
-                        I understand LoanMukti is a debt resolution consultancy (not a lender), does not guarantee specific settlement percentages, and I consent to be contacted under DPDP Act 2023.
+                        I understand DebtStride - Legal is a debt resolution consultancy (not a lender), does not guarantee specific settlement percentages, and I consent to be contacted under DPDP Act 2023.
                       </span>
                     </label>
 

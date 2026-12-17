@@ -1,5 +1,5 @@
 /**
- * Security Engineering Utilities — LoanMukti
+ * Security Engineering Utilities — DebtStride - Legal
  * Follows OWASP Input Validation, DPDP Act 2023 Consent Logging, & PII Masking.
  */
 
@@ -42,7 +42,7 @@ export interface ConsentAuditRecord {
 
 export function createConsentRecord(purpose: string): ConsentAuditRecord {
   return {
-    consentVersion: 'LM-DPDP-2026-v1.0',
+    consentVersion: 'DS-DPDP-2026-v1.0',
     acceptedAt: new Date().toISOString(),
     purpose: sanitizeText(purpose, 120),
     dpdpCompliant: true,

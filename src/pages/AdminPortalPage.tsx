@@ -490,7 +490,7 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `loanmukti-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `debtstride-legal-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setBackupStatus('Backup downloaded cleanly!');
@@ -527,7 +527,7 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
           <div className="flex items-center gap-3.5">
             <img
               src="/logo.jpg"
-              alt="LoanMukti Logo"
+              alt="DebtStride - Legal Logo"
               className="w-12 h-12 rounded-2xl object-contain bg-white border-2 border-[#141414]"
             />
             <div>
@@ -535,7 +535,7 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
                 ADMIN COMMAND CENTER
               </span>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#141414] mt-1">
-                LoanMukti CRM, Accounts &amp; Chat Center
+                DebtStride - Legal CRM, Accounts &amp; Chat Center
               </h1>
               <p className="text-xs font-mono-num text-[#6b6b66]">
                 Signed in as {session.name}
@@ -1304,7 +1304,7 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
                     All Logged-In Accounts ({accounts.length})
                   </h2>
                   <p className="text-xs text-[#6b6b66]">
-                    Live registry of every borrower &amp; admin who authenticated on LoanMukti ({activeNowCount} active in last 15 min).
+                    Live registry of every borrower &amp; admin who authenticated on DebtStride - Legal ({activeNowCount} active in last 15 min).
                   </p>
                 </div>
                 <div className="relative w-full sm:w-72">

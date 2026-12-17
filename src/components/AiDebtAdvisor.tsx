@@ -47,7 +47,7 @@ async function saveAiHistoryRemote(payload: {
 const WELCOME_MSG: Message = {
   id: 'welcome',
   role: 'assistant',
-  text: 'Namaste! I am the LoanMukti AI Debt Advisor. Ask me about RBI harassment rules, OTS settlement, Section 138 notices, loan apps, or CIBIL impact.',
+  text: 'Namaste! I am the DebtStride - Legal AI Debt Advisor. Ask me about RBI harassment rules, OTS settlement, Section 138 notices, loan apps, or CIBIL impact.',
 };
 
 const AI_LOCAL_KEY = 'lm_ai_chat_history_v1';
@@ -245,7 +245,7 @@ export const AiDebtAdvisor: React.FC = () => {
                 {
                   parts: [
                     {
-                      text: `You are LoanMukti AI Debt Advisor, a helpful legal-tech assistant for Indian borrowers dealing with personal loans, credit cards, RBI Fair Practices Code, recovery agent harassment, Section 138 / Lok Adalat, One-Time Settlement (OTS), and CIBIL scores. Keep answers concise, empathetic, and accurate. User question: ${trimmed}`,
+                      text: `You are DebtStride - Legal AI Debt Advisor, a helpful legal-tech assistant for Indian borrowers dealing with personal loans, credit cards, RBI Fair Practices Code, recovery agent harassment, Section 138 / Lok Adalat, One-Time Settlement (OTS), and CIBIL scores. Keep answers concise, empathetic, and accurate. User question: ${trimmed}`,
                     },
                   ],
                 },
@@ -321,7 +321,7 @@ export const AiDebtAdvisor: React.FC = () => {
               </div>
               <div>
                 <h3 className="font-display text-sm font-extrabold leading-tight">
-                  LoanMukti AI Advisor
+                  DebtStride - Legal AI Advisor
                 </h3>
                 <p className="text-[10px] font-mono-num text-[#AADF37]">
                   RBI RIGHTS &amp; OTS ASSISTANT

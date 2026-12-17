@@ -47,7 +47,7 @@ export const ClientPortalModal: React.FC<Props> = ({ isOpen, onClose }) => {
             <div className="flex items-center justify-between px-6 py-4 bg-[#5B170E] text-[#F6EFE2]">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-[#E8E7B0]" />
-                <span className="font-bold text-sm">LoanMukti Client Portal (Firebase Auth)</span>
+                <span className="font-bold text-sm">DebtStride - Legal Client Portal (Firebase Auth)</span>
               </div>
               <button
                 type="button"
@@ -129,7 +129,7 @@ export const ClientPortalModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
                   <div>
                     <p className="text-xs font-bold uppercase tracking-widest text-[#A54E2D] mb-3">
-                      Live Case Timeline · #LM-2026-842
+                      Live Case Timeline · #DS-2026-842
                     </p>
                     <div className="space-y-2.5">
                       {stages.map((s, idx) => (

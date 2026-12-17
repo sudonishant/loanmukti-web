@@ -200,7 +200,7 @@ const DEFAULT_CASES: DebtCase[] = [
     hardshipReason: 'Temporary business cashflow dip',
     harassmentNotes: 'No harassment reported yet; preventive shield active.',
     rbiTicketId: 'Pending Filing',
-    assignedCounselor: 'LoanMukti Intake Desk',
+    assignedCounselor: 'DebtStride - Legal Intake Desk',
     nextActionDate: '2026-12-12',
     nextActionTitle: 'Send formal hardship & restructuring notice',
     documentsStatus: 'CIBIL PDF Audited · Agreement Signed',
@@ -238,7 +238,7 @@ function defaultWelcomeMessage(): CaseMessage {
   return {
     id: 'welcome-msg',
     sender: 'counselor',
-    senderName: 'LoanMukti Legal Desk',
+    senderName: 'DebtStride - Legal Desk',
     text: 'Welcome to your encrypted case room. Share any recovery call details, demand notices, or settlement questions here.',
     createdAt: new Date().toISOString(),
   };
@@ -270,8 +270,8 @@ async function sendCaseReceiptEmail(caseItem: DebtCase): Promise<boolean> {
 
   const safeName = escapeHtml(caseItem.borrowerName);
   const safeStatus = escapeHtml(caseItem.status);
-  const subject = `LoanMukti Case Confirmation: #${caseItem.id}`;
-  const text = `Hi ${caseItem.borrowerName},\n\nYour debt relief case has been registered with LoanMukti.\n\nCase ID: #${caseItem.id}\nTotal Debt: INR ${caseItem.debtAmount.toLocaleString('en-IN')}\nEstimated OTS Target: INR ${caseItem.otsTarget.toLocaleString('en-IN')}\nStatus: ${caseItem.status}\n\nYou can track updates and chat with your advisor in the Borrower Portal.\n\nRegards,\nLoanMukti Team`;
+  const subject = `DebtStride - Legal Case Confirmation: #${caseItem.id}`;
+  const text = `Hi ${caseItem.borrowerName},\n\nYour debt relief case has been registered with DebtStride - Legal.\n\nCase ID: #${caseItem.id}\nTotal Debt: INR ${caseItem.debtAmount.toLocaleString('en-IN')}\nEstimated OTS Target: INR ${caseItem.otsTarget.toLocaleString('en-IN')}\nStatus: ${caseItem.status}\n\nYou can track updates and chat with your advisor in the Borrower Portal.\n\nRegards,\nDebtStride - Legal Team`;
   const html = `<!doctype html>
 <html>
   <body style="margin:0;padding:20px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#141414;">
@@ -285,7 +285,7 @@ async function sendCaseReceiptEmail(caseItem: DebtCase): Promise<boolean> {
         <tr><td style="color:#666666;">Current Status</td><td style="font-weight:700;text-align:right;">${safeStatus}</td></tr>
       </table>
       <p style="margin:0;font-size:12px;color:#555555;">
-        Sign in to your LoanMukti Borrower Portal anytime to view timeline updates and message your advisor.
+        Sign in to your DebtStride - Legal Borrower Portal anytime to view timeline updates and message your advisor.
       </p>
     </div>
   </body>
@@ -335,7 +335,7 @@ async function sendCaseReceiptEmail(caseItem: DebtCase): Promise<boolean> {
             auth: { user: smtpUser, pass: smtpPass.replace(/\s+/g, '') },
           });
       await transporter.sendMail({
-        from: `"LoanMukti Desk" <${smtpUser}>`,
+        from: `"DebtStride - Legal Desk" <${smtpUser}>`,
         replyTo: smtpUser,
         to: recipient,
         subject,

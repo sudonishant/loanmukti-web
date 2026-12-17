@@ -30,57 +30,57 @@ const NotFoundPage = lazy(() => import('./pages/LegalPages').then((m) => ({ defa
 
 const ROUTE_META: Record<string, { title: string; description: string; noindex?: boolean }> = {
   '/': {
-    title: 'LoanMukti — Loan Settlement India, Anti-Harassment Shield & OTS Relief',
+    title: 'DebtStride - Legal — Loan Settlement India, Anti-Harassment Shield & OTS Relief',
     description:
-      'LoanMukti is India trusted debt resolution & anti-harassment platform. Stop recovery calls under RBI rules, settle credit cards & personal loans via OTS, and use free CIBIL & RBI tools.',
+      'DebtStride - Legal is India trusted debt resolution & anti-harassment platform. Stop recovery calls under RBI rules, settle credit cards & personal loans via OTS, and use free CIBIL & RBI tools.',
   },
   '/services': {
-    title: 'Debt Settlement & Anti-Harassment Plans India | LoanMukti Services',
+    title: 'Debt Settlement & Anti-Harassment Plans India | DebtStride - Legal Services',
     description:
-      'Compare LoanMukti plans for credit card settlement, personal loan OTS negotiation, instant loan app harassment protection, and RBI Ombudsman escalation across India.',
+      'Compare DebtStride - Legal plans for credit card settlement, personal loan OTS negotiation, instant loan app harassment protection, and RBI Ombudsman escalation across India.',
   },
   '/tools': {
-    title: 'Free CIBIL Analyzer, OTS Calculator & RBI Complaint PDF | LoanMukti Tools',
+    title: 'Free CIBIL Analyzer, OTS Calculator & RBI Complaint PDF | DebtStride - Legal Tools',
     description:
-      'Free browser-based legal-tech tools by LoanMukti: calculate One-Time Settlement (OTS) relief, generate official RBI Ombudsman complaint PDFs, and audit CIBIL PDFs with PAN masking.',
+      'Free browser-based legal-tech tools by DebtStride - Legal: calculate One-Time Settlement (OTS) relief, generate official RBI Ombudsman complaint PDFs, and audit CIBIL PDFs with PAN masking.',
   },
   '/rights': {
-    title: '2026 RBI Recovery Agent Rules, 8 AM–7 PM Law & Borrower Rights | LoanMukti',
+    title: '2026 RBI Recovery Agent Rules, 8 AM–7 PM Law & Borrower Rights | DebtStride - Legal',
     description:
       'Know your legal rights against loan recovery agent harassment in India: RBI 8 AM–7 PM calling window, IIBF certificate requirement, Section 138 guidance, and Lok Adalat settlement.',
   },
   '/privacy': {
-    title: 'Privacy Policy (DPDP Act 2023) — LoanMukti',
-    description: 'How LoanMukti protects your PAN, CIBIL PDFs, and personal data under India DPDP Act 2023.',
+    title: 'Privacy Policy (DPDP Act 2023) — DebtStride - Legal',
+    description: 'How DebtStride - Legal protects your PAN, CIBIL PDFs, and personal data under India DPDP Act 2023.',
   },
   '/terms': {
-    title: 'Terms & Conditions — LoanMukti',
-    description: 'Terms of service for LoanMukti debt resolution and legal-tech consultancy.',
+    title: 'Terms & Conditions — DebtStride - Legal',
+    description: 'Terms of service for DebtStride - Legal debt resolution and legal-tech consultancy.',
   },
   '/disclaimer': {
-    title: 'Legal & CIBIL Disclaimer — LoanMukti',
+    title: 'Legal & CIBIL Disclaimer — DebtStride - Legal',
     description: 'Non-lending regulatory disclosure and One-Time Settlement CIBIL score impact notice.',
   },
   '/about': {
-    title: 'About LoanMukti — Managed by Paras Kumar',
-    description: 'Learn about LoanMukti, India legal-tech platform for debt resolution and anti-harassment protection.',
+    title: 'About DebtStride - Legal — Managed by Paras Kumar',
+    description: 'Learn about DebtStride - Legal, India legal-tech platform for debt resolution and anti-harassment protection.',
   },
   '/contact': {
-    title: 'Contact & Grievance Desk — LoanMukti',
-    description: 'Reach LoanMukti support on WhatsApp (+91 92639 57364) or email (parascseai@gmail.com).',
+    title: 'Contact & Grievance Desk — DebtStride - Legal',
+    description: 'Reach DebtStride - Legal support on WhatsApp (+91 92639 57364) or email (parascseai@gmail.com).',
   },
   '/login': {
-    title: 'OTP Login — LoanMukti Borrower Portal',
-    description: 'Sign in with Email OTP to access your private LoanMukti borrower portal.',
+    title: 'OTP Login — DebtStride - Legal Borrower Portal',
+    description: 'Sign in with Email OTP to access your private DebtStride - Legal borrower portal.',
     noindex: true,
   },
   '/portal': {
-    title: 'My Case Portal — LoanMukti',
+    title: 'My Case Portal — DebtStride - Legal',
     description: 'Track your 6-stage settlement timeline, counselor chat, and DPDP 2023 security controls.',
     noindex: true,
   },
   '/admin': {
-    title: 'Admin Portal — LoanMukti',
+    title: 'Admin Portal — DebtStride - Legal',
     description: 'Restricted admin case management.',
     noindex: true,
   },
@@ -95,15 +95,31 @@ const RouteSeoAndAnalytics: React.FC = () => {
 
   useEffect(() => {
     const meta = ROUTE_META[pathname] || {
-      title: '404 Page Not Found — LoanMukti',
-      description: 'Requested page could not be found on LoanMukti.',
+      title: '404 Page Not Found — DebtStride - Legal',
+      description: 'Requested page could not be found on DebtStride - Legal.',
       noindex: true,
     };
+    const origin =
+      typeof window !== 'undefined' && window.location.origin
+        ? window.location.origin
+        : 'https://loanmukti.neeshant.in';
+    const pageUrl = `${origin}${pathname}`;
+
     document.title = meta.title;
     const descEl = document.querySelector('meta[name="description"]');
     if (descEl) descEl.setAttribute('content', meta.description);
     const canonicalEl = document.querySelector('link[rel="canonical"]');
-    if (canonicalEl) canonicalEl.setAttribute('href', `https://loanmukti.neeshant.in${pathname}`);
+    if (canonicalEl) canonicalEl.setAttribute('href', pageUrl);
+    const ogUrlEl = document.querySelector('meta[property="og:url"]');
+    if (ogUrlEl) ogUrlEl.setAttribute('content', pageUrl);
+    const ogTitleEl = document.querySelector('meta[property="og:title"]');
+    if (ogTitleEl) ogTitleEl.setAttribute('content', meta.title);
+    const ogDescEl = document.querySelector('meta[property="og:description"]');
+    if (ogDescEl) ogDescEl.setAttribute('content', meta.description);
+    const twTitleEl = document.querySelector('meta[name="twitter:title"]');
+    if (twTitleEl) twTitleEl.setAttribute('content', meta.title);
+    const twDescEl = document.querySelector('meta[name="twitter:description"]');
+    if (twDescEl) twDescEl.setAttribute('content', meta.description);
     const robotsEl = document.querySelector('meta[name="robots"]');
     if (robotsEl) {
       robotsEl.setAttribute('content', meta.noindex ? 'noindex, nofollow' : 'index, follow');

@@ -268,7 +268,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({
           <div className="flex items-center gap-3.5">
             <img
               src="/logo.jpg"
-              alt="LoanMukti Logo"
+              alt="DebtStride - Legal Logo"
               className="w-12 h-12 rounded-2xl object-contain bg-white border-2 border-[#141414]"
             />
             <div>
@@ -861,7 +861,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({
                   },
                   {
                     file: 'Written_Client_Agreement.pdf',
-                    kind: 'LoanMukti Client Representation Summary',
+                    kind: 'DebtStride - Legal Client Representation Summary',
                   },
                 ].map((docItem, i) => (
                   <div
@@ -878,7 +878,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({
                         const { jsPDF } = await import('jspdf');
                         const pdf = new jsPDF();
                         pdf.setFontSize(18);
-                        pdf.text('LoanMukti — Legal Debt Resolution Record', 18, 22);
+                        pdf.text('DebtStride - Legal — Legal Debt Resolution Record', 18, 22);
                         pdf.setFontSize(11);
                         pdf.text(`Document: ${docItem.kind}`, 18, 34);
                         pdf.text(`Case ID: #${selectedCase.id}`, 18, 44);
@@ -891,7 +891,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({
                         pdf.text(`Assigned Advisor: ${selectedCase.assignedCounselor || 'Paras Kumar'}`, 18, 102);
                         pdf.text(`Advisor Note: ${selectedCase.counselorNote}`, 18, 112, { maxWidth: 170 });
                         pdf.setFontSize(9);
-                        pdf.text('Managed by Paras Kumar · https://loanmukti.neeshant.in · We do not provide loans.', 18, 280);
+                        pdf.text('DebtStride - Legal · Managed by Paras Kumar · We do not provide loans.', 18, 280);
                         pdf.save(docItem.file);
                       }}
                       className="font-mono-num text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#AADF37] border border-[#141414] inline-flex items-center gap-1 shrink-0 cursor-pointer hover:bg-[#1f3dff] hover:text-white transition"
@@ -969,7 +969,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({
                   Counselor Chat {selectedCase ? `· #${selectedCase.id}` : ''}
                 </h2>
                 <p className="text-xs text-[#6b6b66]">
-                  Live two-way chat with your LoanMukti Advisor ({selectedCase?.assignedCounselor || 'Paras Kumar'})
+                  Live two-way chat with your DebtStride - Legal Advisor ({selectedCase?.assignedCounselor || 'Paras Kumar'})
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1050,7 +1050,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({
                 <li className="text-[#141414]">✓ <strong>PAN Auto-Masking:</strong> Active (`XXXXX1234F`)</li>
                 <li className="text-[#141414]">✓ <strong>Zero-Knowledge Tools:</strong> CIBIL &amp; RBI PDFs run 100% locally in browser</li>
                 <li className="text-[#141414]">✓ <strong>Private Account Isolation:</strong> Strictly scoped to your verified account</li>
-                <li className="text-[#141414]">✓ <strong>Consent Version:</strong> `LM-DPDP-2026-v1.0`</li>
+                <li className="text-[#141414]">✓ <strong>Consent Version:</strong> `DS-DPDP-2026-v1.0`</li>
               </ul>
             </div>
           </div>

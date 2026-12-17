@@ -184,7 +184,7 @@ export const HomePage: React.FC = () => {
       city: 'Bengaluru · Sales Manager',
       debt: '₹18.5L Unsecured Debt',
       quote:
-        'Recovery calls were destroying my peace at work. LoanMukti stopped the harassment within days and guided my OTS closure cleanly.',
+        'Recovery calls were destroying my peace at work. DebtStride - Legal stopped the harassment within days and guided my OTS closure cleanly.',
     },
     {
       name: 'Ananya S.',
@@ -204,12 +204,12 @@ export const HomePage: React.FC = () => {
 
   const faqs = [
     {
-      q: 'Does LoanMukti provide loans?',
-      a: 'No. LoanMukti is a debt resolution and legal-tech consultancy. We do not issue loans — we help borrowers legally resolve existing unsecured debts (credit cards, personal loans, loan apps) and enforce RBI rules against recovery harassment.',
+      q: 'Does DebtStride - Legal provide loans?',
+      a: 'No. DebtStride - Legal is a debt resolution and legal-tech consultancy. We do not issue loans — we help borrowers legally resolve existing unsecured debts (credit cards, personal loans, loan apps) and enforce RBI rules against recovery harassment.',
     },
     {
       q: 'What should I do if recovery agents violate the 8 AM–7 PM RBI rule or harass contacts?',
-      a: 'Under RBI Fair Practices guidelines, recovery agents may only call or visit between 8:00 AM and 7:00 PM, and threats, abuse, or contacting family/work numbers is strictly prohibited. You can generate an official RBI Ombudsman Complaint PDF inside LoanMukti Tools and activate our Legal Shield.',
+      a: 'Under RBI Fair Practices guidelines, recovery agents may only call or visit between 8:00 AM and 7:00 PM, and threats, abuse, or contacting family/work numbers is strictly prohibited. You can generate an official RBI Ombudsman Complaint PDF inside DebtStride - Legal Tools and activate our Legal Shield.',
     },
     {
       q: 'Does One-Time Settlement (OTS) impact my CIBIL score?',
@@ -229,16 +229,16 @@ export const HomePage: React.FC = () => {
     <div className="bg-white text-[#141414]">
       {/* 1. DECKERJ-STYLE CENTERED HERO WITH LAWFUL COVER BACKDROP */}
       <section className="relative overflow-hidden bg-white pt-10 pb-16 sm:pt-16 sm:pb-24 px-4 sm:px-6 lg:px-8">
-        {/* Lawful Advocate Cover Background Image */}
-        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+        {/* Lawful Advocate & Chambers Cover Background Image framed behind Hero Headline */}
+        <div className="absolute top-0 left-0 right-0 h-[430px] sm:h-[520px] lg:h-[580px] pointer-events-none select-none overflow-hidden">
           <img
             src="/lawyer-hero-cover.jpg"
             alt=""
             aria-hidden="true"
-            className="w-full h-full object-cover object-center opacity-[0.36] sm:opacity-[0.40] saturate-[0.9]"
+            className="w-full h-full object-cover object-[22%_24%] sm:object-[center_26%] opacity-[0.72] sm:opacity-[0.82] contrast-[1.03]"
           />
-          <div className="absolute inset-0 [background:radial-gradient(ellipse_at_center,rgba(255,255,255,0.86)_0%,rgba(255,255,255,0.52)_58%,rgba(255,255,255,0.85)_100%)]" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/75 via-transparent to-white" />
+          <div className="absolute inset-0 [background:radial-gradient(ellipse_62%_56%_at_50%_38%,rgba(255,255,255,0.72)_0%,rgba(255,255,255,0.28)_62%,rgba(255,255,255,0.06)_100%)]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/25 via-transparent via-60% to-white" />
         </div>
 
         {/* Subtle Floating Monospace Glyphs (PC) */}
@@ -259,9 +259,9 @@ export const HomePage: React.FC = () => {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
-            className="space-y-3.5 text-center mx-auto"
+            className="space-y-3.5 text-center mx-auto py-2 sm:py-4"
           >
-            <h1 className="font-display font-extrabold tracking-[-0.03em] text-center mx-auto">
+            <h1 className="font-display font-extrabold tracking-[-0.03em] text-center mx-auto [text-shadow:0_2px_18px_rgba(255,255,255,0.92)]">
               <span className="block text-[#141414] text-[34px] sm:text-[56px] lg:text-[66px] leading-[1.04]">
                 Get Relief From Harassment
               </span>
@@ -269,7 +269,7 @@ export const HomePage: React.FC = () => {
                 Debt Waiver. Financial Relief. A Fresh Start
               </span>
             </h1>
-            <p className="text-sm sm:text-base text-[#40403c] font-medium max-w-xl mx-auto text-center">
+            <p className="inline-block px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-xs border border-[#141414]/10 text-sm sm:text-base text-[#2b2b28] font-medium max-w-xl mx-auto text-center shadow-xs">
               RBI-aligned legal debt resolution &amp; anti-harassment shield across India.{' '}
               <span className="font-bold text-[#141414]">We do not provide loans.</span>
             </p>
@@ -720,7 +720,7 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 6B. BEFORE LOANMUKTI VS WITH LEGAL SHIELD COMPARISON */}
+      {/* 6B. BEFORE DEBTSTRIDE - LEGAL VS WITH LEGAL SHIELD COMPARISON */}
       <section className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-[#fafaf9] border-t border-[#e8e8e4]">
         <div className="max-w-6xl mx-auto space-y-8">
           <div className="text-center max-w-2xl mx-auto space-y-2">
@@ -762,7 +762,7 @@ export const HomePage: React.FC = () => {
             <div className="ink-card bg-[#eef1ff] p-6 sm:p-8 space-y-4 border-2 border-[#141414]">
               <div className="flex items-center justify-between border-b border-[#141414]/15 pb-3">
                 <span className="font-display text-xl font-extrabold text-[#141414]">
-                  With LoanMukti Legal Shield
+                  With DebtStride - Legal Shield
                 </span>
                 <span className="text-[10px] font-mono-num font-bold px-2.5 py-1 rounded-full bg-[#AADF37] border border-[#141414] text-[#141414]">
                   PROTECTED BY LAW
@@ -863,7 +863,7 @@ export const HomePage: React.FC = () => {
           {/* Internal Topical Links for Borrowers & Search Crawlers */}
           <div className="mt-10 pt-8 border-t border-[#e8e8e4] text-center space-y-3">
             <p className="text-[11px] font-mono-num uppercase tracking-wider text-[#6b6b66] font-bold">
-              Explore LoanMukti Solutions Across India
+              Explore DebtStride - Legal Solutions Across India
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               {[
@@ -901,7 +901,7 @@ export const HomePage: React.FC = () => {
                 Start Free Case Review <ArrowRight className="w-4 h-4" />
               </Link>
               <a
-                href="https://wa.me/919263957364?text=Hello%20LoanMukti%2C%20I%20would%20like%20a%20confidential%20case%20review."
+                href="https://wa.me/919263957364?text=Hello%20DebtStride%20-%20Legal%2C%20I%20would%20like%20a%20confidential%20case%20review."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-3d-light px-6 py-3 text-xs sm:text-sm"

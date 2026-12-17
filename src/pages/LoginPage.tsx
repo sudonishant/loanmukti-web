@@ -194,7 +194,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         setStep('form');
         setOtp('');
         setError('');
-        setWarningNotice('New to LoanMukti? Complete the registration form below to get started.');
+        setWarningNotice('New to DebtStride - Legal? Complete the registration form below to get started.');
         navigate('/login?mode=signup', { replace: true });
       }, 1500);
       return;
@@ -292,12 +292,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <div className="flex items-center gap-3">
             <img
               src="/logo.jpg"
-              alt="LoanMukti Logo"
+              alt="DebtStride - Legal Logo"
               className="w-12 h-12 rounded-2xl object-contain bg-white border-2 border-[#141414] shadow-[0_3px_0_#141414]"
             />
             <div>
               <span className="font-display font-extrabold text-xl text-[#141414] block leading-none">
-                LoanMukti
+                DebtStride - Legal
               </span>
               <span className="text-[11px] font-mono-num text-[#1f3dff] font-bold">
                 CLIENT RESOLUTION PORTAL

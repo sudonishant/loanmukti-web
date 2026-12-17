@@ -255,7 +255,7 @@ export async function verifyFirebasePhoneOtp(params: {
     const email = params.email?.trim().toLowerCase() || '';
     const displayName =
       params.name?.trim() ||
-      (params.role === 'admin' ? 'LoanMukti Admin' : 'Verified Borrower');
+      (params.role === 'admin' ? 'DebtStride - Legal Admin' : 'Verified Borrower');
     const token = await cred.user.getIdToken();
 
     if (firestoreDb) {
@@ -330,7 +330,7 @@ export async function sendOtpRequest(
 
   return {
     ok: false,
-    error: 'OTP service is temporarily unavailable. Please try again on https://loanmukti.neeshant.in.',
+    error: 'OTP service is temporarily unavailable. Please try again shortly.',
   };
 }
 
@@ -935,7 +935,7 @@ export async function fetchCaseMessages(caseId: string): Promise<CaseMessage[]> 
     {
       id: 'welcome-msg',
       sender: 'counselor',
-      senderName: 'LoanMukti Legal Desk',
+      senderName: 'DebtStride - Legal Desk',
       text: 'Welcome to your encrypted case room. Share any recovery call details, demand notices, or settlement questions here.',
       createdAt: new Date().toISOString(),
     },

@@ -10,25 +10,25 @@ if (!fs.existsSync(templatePath)) {
 }
 
 const template = fs.readFileSync(templatePath, 'utf8');
-const BASE_URL = 'https://loanmukti.neeshant.in';
+const BASE_URL = (process.env.SITE_URL || 'https://loanmukti.neeshant.in').replace(/\/+$/, '');
 
 const ROUTES = [
   {
     route: 'services',
-    title: 'Debt Settlement & Anti-Harassment Plans India | LoanMukti Services',
+    title: 'Debt Settlement & Anti-Harassment Plans India | DebtStride - Legal Services',
     description:
-      'Compare LoanMukti plans for credit card settlement, personal loan OTS negotiation, instant loan app harassment protection, and RBI Ombudsman escalation across India.',
+      'Compare DebtStride - Legal plans for credit card settlement, personal loan OTS negotiation, instant loan app harassment protection, and RBI Ombudsman escalation across India.',
     keywords:
-      'LoanMukti plans, credit card settlement service India, personal loan settlement agency, anti harassment shield service, OTS negotiation fee India, loan settlement advocate',
+      'DebtStride - Legal plans, credit card settlement service India, personal loan settlement agency, anti harassment shield service, OTS negotiation fee India, loan settlement advocate',
     robots: 'index, follow',
     noscript:
-      '<h1>LoanMukti Debt Relief &amp; Anti-Harassment Plans</h1><p>Structured OTS settlement support for Credit Cards, Personal Loans, and Instant Loan Apps across India. We do not provide loans.</p>',
+      '<h1>DebtStride - Legal Debt Relief &amp; Anti-Harassment Plans</h1><p>Structured OTS settlement support for Credit Cards, Personal Loans, and Instant Loan Apps across India. We do not provide loans.</p>',
   },
   {
     route: 'tools',
-    title: 'Free CIBIL Analyzer, OTS Calculator & RBI Complaint PDF | LoanMukti Tools',
+    title: 'Free CIBIL Analyzer, OTS Calculator & RBI Complaint PDF | DebtStride - Legal Tools',
     description:
-      'Free browser-based legal-tech tools by LoanMukti: calculate One-Time Settlement (OTS) relief, generate official RBI Ombudsman complaint PDFs, and audit CIBIL PDFs with PAN masking.',
+      'Free browser-based legal-tech tools by DebtStride - Legal: calculate One-Time Settlement (OTS) relief, generate official RBI Ombudsman complaint PDFs, and audit CIBIL PDFs with PAN masking.',
     keywords:
       'free CIBIL analyzer online, RBI Ombudsman complaint PDF generator, loan settlement calculator India, OTS calculator, recovery agent complaint letter format, PAN masking CIBIL',
     robots: 'index, follow',
@@ -37,7 +37,7 @@ const ROUTES = [
   },
   {
     route: 'rights',
-    title: '2026 RBI Recovery Agent Rules, 8 AM–7 PM Law & Borrower Rights | LoanMukti',
+    title: '2026 RBI Recovery Agent Rules, 8 AM–7 PM Law & Borrower Rights | DebtStride - Legal',
     description:
       'Know your legal rights against loan recovery agent harassment in India: RBI 8 AM–7 PM calling window, IIBF certificate requirement, Section 138 guidance, and Lok Adalat settlement.',
     keywords:
@@ -48,67 +48,67 @@ const ROUTES = [
   },
   {
     route: 'about',
-    title: 'About LoanMukti — India Legal-Tech Debt Resolution | Managed by Paras Kumar',
+    title: 'About DebtStride - Legal — India Legal-Tech Debt Resolution | Managed by Paras Kumar',
     description:
-      'About LoanMukti: transparent, non-lending debt settlement consultancy and anti-harassment legal shield led by Paras Kumar across India.',
-    keywords: 'About LoanMukti, Paras Kumar LoanMukti, debt resolution consultancy India, ethical loan settlement',
+      'About DebtStride - Legal: transparent, non-lending debt settlement consultancy and anti-harassment legal shield led by Paras Kumar across India.',
+    keywords: 'About DebtStride - Legal, Paras Kumar DebtStride - Legal, debt resolution consultancy India, ethical loan settlement',
     robots: 'index, follow',
-    noscript: '<h1>About LoanMukti</h1><p>Ethical legal-tech debt resolution &amp; anti-harassment shield across India. Managed by Paras Kumar.</p>',
+    noscript: '<h1>About DebtStride - Legal</h1><p>Ethical legal-tech debt resolution &amp; anti-harassment shield across India. Managed by Paras Kumar.</p>',
   },
   {
     route: 'contact',
-    title: 'Contact LoanMukti Desk — WhatsApp Helpline & Grievance Support',
+    title: 'Contact DebtStride - Legal Desk — WhatsApp Helpline & Grievance Support',
     description:
-      'Contact LoanMukti for recovery harassment support, RBI escalation help, or OTS case review via WhatsApp (+91 92639 57364) or parascseai@gmail.com.',
-    keywords: 'LoanMukti contact number, LoanMukti WhatsApp helpline, loan settlement helpline India, recovery harassment grievance desk',
+      'Contact DebtStride - Legal for recovery harassment support, RBI escalation help, or OTS case review via WhatsApp (+91 92639 57364) or parascseai@gmail.com.',
+    keywords: 'DebtStride - Legal contact number, DebtStride - Legal WhatsApp helpline, loan settlement helpline India, recovery harassment grievance desk',
     robots: 'index, follow',
-    noscript: '<h1>Contact LoanMukti</h1><p>WhatsApp: +91 92639 57364 · Email: parascseai@gmail.com</p>',
+    noscript: '<h1>Contact DebtStride - Legal</h1><p>WhatsApp: +91 92639 57364 · Email: parascseai@gmail.com</p>',
   },
   {
     route: 'privacy',
-    title: 'Privacy Policy (DPDP Act 2023) | LoanMukti',
-    description: 'Read how LoanMukti handles PAN masking, browser-side CIBIL PDF auditing, and DPDP Act 2023 data protection.',
-    keywords: 'LoanMukti privacy policy, DPDP Act 2023 debt relief, PAN masking security',
+    title: 'Privacy Policy (DPDP Act 2023) | DebtStride - Legal',
+    description: 'Read how DebtStride - Legal handles PAN masking, browser-side CIBIL PDF auditing, and DPDP Act 2023 data protection.',
+    keywords: 'DebtStride - Legal privacy policy, DPDP Act 2023 debt relief, PAN masking security',
     robots: 'index, follow',
     noscript: '<h1>Privacy Policy (DPDP Act 2023)</h1>',
   },
   {
     route: 'terms',
-    title: 'Terms & Conditions | LoanMukti Debt Resolution',
-    description: 'Terms and conditions for using LoanMukti advisory tools, anti-harassment shield, and OTS negotiation support.',
-    keywords: 'LoanMukti terms and conditions, debt settlement consultancy terms',
+    title: 'Terms & Conditions | DebtStride - Legal Debt Resolution',
+    description: 'Terms and conditions for using DebtStride - Legal advisory tools, anti-harassment shield, and OTS negotiation support.',
+    keywords: 'DebtStride - Legal terms and conditions, debt settlement consultancy terms',
     robots: 'index, follow',
-    noscript: '<h1>Terms &amp; Conditions — LoanMukti</h1>',
+    noscript: '<h1>Terms &amp; Conditions — DebtStride - Legal</h1>',
   },
   {
     route: 'disclaimer',
-    title: 'Legal, RBI & CIBIL Score Impact Disclaimer | LoanMukti',
-    description: 'Important regulatory disclaimer: LoanMukti does not provide loans and explains One-Time Settlement (OTS) impact on CIBIL reports.',
-    keywords: 'LoanMukti disclaimer, OTS CIBIL score impact disclaimer, non lending consultancy notice',
+    title: 'Legal, RBI & CIBIL Score Impact Disclaimer | DebtStride - Legal',
+    description: 'Important regulatory disclaimer: DebtStride - Legal does not provide loans and explains One-Time Settlement (OTS) impact on CIBIL reports.',
+    keywords: 'DebtStride - Legal disclaimer, OTS CIBIL score impact disclaimer, non lending consultancy notice',
     robots: 'index, follow',
-    noscript: '<h1>Legal &amp; CIBIL Impact Disclaimer — LoanMukti</h1>',
+    noscript: '<h1>Legal &amp; CIBIL Impact Disclaimer — DebtStride - Legal</h1>',
   },
   {
     route: 'login',
-    title: 'OTP Login — Borrower Portal | LoanMukti',
-    description: 'Sign in with Email OTP to access your private LoanMukti borrower portal.',
-    keywords: 'LoanMukti login, borrower portal login',
+    title: 'OTP Login — Borrower Portal | DebtStride - Legal',
+    description: 'Sign in with Email OTP to access your private DebtStride - Legal borrower portal.',
+    keywords: 'DebtStride - Legal login, borrower portal login',
     robots: 'noindex, nofollow',
-    noscript: '<h1>LoanMukti Borrower OTP Login</h1>',
+    noscript: '<h1>DebtStride - Legal Borrower OTP Login</h1>',
   },
   {
     route: 'portal',
-    title: 'My Case Portal | LoanMukti',
+    title: 'My Case Portal | DebtStride - Legal',
     description: 'Track your debt settlement progress, documents, and advisor chat.',
-    keywords: 'LoanMukti case portal',
+    keywords: 'DebtStride - Legal case portal',
     robots: 'noindex, nofollow',
-    noscript: '<h1>LoanMukti Borrower Case Portal</h1>',
+    noscript: '<h1>DebtStride - Legal Borrower Case Portal</h1>',
   },
   {
     route: 'admin',
-    title: 'Admin Portal | LoanMukti',
+    title: 'Admin Portal | DebtStride - Legal',
     description: 'Restricted admin case operations.',
-    keywords: 'LoanMukti admin',
+    keywords: 'DebtStride - Legal admin',
     robots: 'noindex, nofollow',
     noscript: '<h1>Restricted Admin Portal</h1>',
   },
@@ -178,11 +178,11 @@ for (const entry of ROUTES) {
 // Also generate dist/404.html with noindex
 const notFoundHtml = buildRouteHtml({
   route: '404',
-  title: '404 Page Not Found | LoanMukti',
-  description: 'Requested page could not be found on LoanMukti.',
-  keywords: 'LoanMukti',
+  title: '404 Page Not Found | DebtStride - Legal',
+  description: 'Requested page could not be found on DebtStride - Legal.',
+  keywords: 'DebtStride - Legal',
   robots: 'noindex, nofollow',
-  noscript: '<h1>404 Page Not Found — LoanMukti</h1>',
+  noscript: '<h1>404 Page Not Found — DebtStride - Legal</h1>',
 });
 fs.writeFileSync(path.join(distDir, '404.html'), notFoundHtml, 'utf8');
 

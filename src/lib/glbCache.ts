@@ -89,11 +89,16 @@ function scheduleIdleWork(cb: () => void, timeout = 1800) {
 
 /**
  * Quietly warms raw GLB binaries into persistent browser CacheStorage sequentially
- * with zero heavy main-thread geometry/texture parsing until the 3D scene mounts.
+ * and pre-parses them during idle slices so Scroll3DStory never stalls mid-animation.
  */
 export function preloadAll3DModels(): void {
   if (preloadedStarted) return;
   preloadedStarted = true;
+
+  const waitIdle = () =>
+    new Promise<void>((resolve) => {
+      scheduleIdleWork(() => resolve(), 600);
+    });
 
   const run = async () => {
     await cleanLegacyCaches();
@@ -103,9 +108,19 @@ export function preloadAll3DModels(): void {
       } catch {
         // ignore network hiccup; loadCachedGLTF retries on mount
       }
-      await new Promise((r) => setTimeout(r, 150));
+      await new Promise((r) => setTimeout(r, 120));
+    }
+
+    // Sequentially pre-parse into memory during idle time so chapter transitions never hitch
+    for (const url of STORY_3D_MODEL_URLS) {
+      await waitIdle();
+      try {
+        await loadCachedGLTF(url);
+      } catch {
+        // ignore; Scroll3DStory will retry if needed
+      }
     }
   };
 
-  scheduleIdleWork(() => void run(), 1200);
+  scheduleIdleWork(() => void run(), 1000);
 }
