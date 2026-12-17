@@ -72,7 +72,7 @@ export const Hero3DVisual: React.FC = () => {
               </div>
               <div className="text-left">
                 <p className="text-[11px] font-mono-num uppercase tracking-wider text-[#6b6b66] font-semibold">
-                  LoanMukti · Legal Shield
+                  Debt Relief Counsel · Legal Shield
                 </p>
                 <p className="text-sm font-bold text-[#141414]">
                   {settled ? 'OTS Approved · NOC Ready' : 'High Recovery Stress'}

@@ -1,5 +1,5 @@
 /**
- * Security Engineering Utilities — LoanMukti
+ * Security Engineering Utilities — Debt Relief Counsel
  * Follows OWASP Input Validation, DPDP Act 2023 Consent Logging, & PII Masking.
  */
 

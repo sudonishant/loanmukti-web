@@ -212,7 +212,7 @@ export const LeftProblemCartoon2D: React.FC<LeftProblemCartoonProps> = ({ protec
 /**
  * Seamless background-integrated 2D human character story directly below the Legal Shield card.
  * Blends openly onto the hero white canvas (no heavy card frame) showing:
- * Harassment Calls/Notices -> LoanMukti Legal Advocate with RBI Shield -> Peaceful Relieved Borrower.
+ * Harassment Calls/Notices -> Debt Relief Counsel Legal Advocate with RBI Shield -> Peaceful Relieved Borrower.
  */
 export const BelowShieldCartoonScene: React.FC = () => {
   const [shieldActive, setShieldActive] = useState(true);
@@ -298,7 +298,7 @@ export const BelowShieldCartoonScene: React.FC = () => {
             </text>
           </motion.g>
 
-          {/* CENTER: 2D Illustrated LoanMukti Legal Advocate Holding RBI Shield */}
+          {/* CENTER: 2D Illustrated Debt Relief Counsel Legal Advocate Holding RBI Shield */}
           <motion.g
             animate={shieldActive ? { y: [0, -4, 0], opacity: 1 } : { opacity: 0.25, y: 6 }}
             transition={{ repeat: Infinity, duration: 3.4, ease: 'easeInOut' }}

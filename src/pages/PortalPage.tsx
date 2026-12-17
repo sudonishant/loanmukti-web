@@ -267,8 +267,8 @@ export const PortalPage: React.FC<PortalPageProps> = ({
         <div className="tile-box p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4 border-2 border-[#141414]">
           <div className="flex items-center gap-3.5">
             <img
-              src="/logo.jpg"
-              alt="LoanMukti Logo"
+              src="/logo.svg"
+              alt="Debt Relief Counsel Logo"
               className="w-12 h-12 rounded-2xl object-contain bg-white border-2 border-[#141414]"
             />
             <div>
@@ -861,7 +861,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({
                   },
                   {
                     file: 'Written_Client_Agreement.pdf',
-                    kind: 'LoanMukti Client Representation Summary',
+                    kind: 'Debt Relief Counsel Client Representation Summary',
                   },
                 ].map((docItem, i) => (
                   <div
@@ -878,7 +878,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({
                         const { jsPDF } = await import('jspdf');
                         const pdf = new jsPDF();
                         pdf.setFontSize(18);
-                        pdf.text('LoanMukti — Legal Debt Resolution Record', 18, 22);
+                        pdf.text('Debt Relief Counsel — Legal Debt Resolution Record', 18, 22);
                         pdf.setFontSize(11);
                         pdf.text(`Document: ${docItem.kind}`, 18, 34);
                         pdf.text(`Case ID: #${selectedCase.id}`, 18, 44);
@@ -969,7 +969,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({
                   Counselor Chat {selectedCase ? `· #${selectedCase.id}` : ''}
                 </h2>
                 <p className="text-xs text-[#6b6b66]">
-                  Live two-way chat with your LoanMukti Advisor ({selectedCase?.assignedCounselor || 'Paras Kumar'})
+                  Live two-way chat with your Debt Relief Counsel Advisor ({selectedCase?.assignedCounselor || 'Paras Kumar'})
                 </p>
               </div>
               <div className="flex items-center gap-2">

@@ -415,7 +415,7 @@ export const Scroll3DStory: React.FC = () => {
       setLoadedModels(2);
       await yieldFrame();
 
-      // 3. LoanMukti Advocate (pre-compiled asynchronously before Chapter 2 so transitions never stall!)
+      // 3. Debt Relief Counsel Advocate (pre-compiled asynchronously before Chapter 2 so transitions never stall!)
       try {
         const gltf = await loadCachedGLTF('/models/advocate/The_Corporate_High-Flier.glb');
         if (disposed) return;
@@ -703,7 +703,7 @@ export const Scroll3DStory: React.FC = () => {
       desc: 'Recovery agents calling repeatedly & pressuring the stressed borrower.',
     },
     {
-      tag: '02 · ENTER LOANMUKTI SHIELD',
+      tag: '02 · ENTER DEBT RELIEF COUNSEL SHIELD',
       title: 'Advocate Stops Recovery Agents',
       desc: 'Our RBI 2026 Legal Shield rises — recovery agents step back and retreat.',
     },
@@ -731,7 +731,7 @@ export const Scroll3DStory: React.FC = () => {
               LEGAL PROTECTION JOURNEY
             </span>
             <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#141414] mt-2">
-              How LoanMukti Ends Recovery Harassment
+              How Debt Relief Counsel Ends Recovery Harassment
             </h2>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -360,7 +360,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         knownName,
         existingEmail: existingEmail || rawIdentifier,
         error:
-          'You already have a LoanMukti account with this email or mobile number. Redirecting you to the Sign In page...',
+          'You already have a Debt Relief Counsel account with this email or mobile number. Redirecting you to the Sign In page...',
       });
     }
 
@@ -400,16 +400,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const twilioFrom = process.env.TWILIO_PHONE_NUMBER;
     const isEmail = rawIdentifier.includes('@');
 
-    const otpPlainText = `Hi ${userName},\n\nYour LoanMukti sign-in code is: ${otp}\n\nThis code is valid for 5 minutes. Do not share it with anyone.\n\nIf you did not request this code, you can safely ignore this message.\n\nRegards,\nLoanMukti Support`;
+    const otpPlainText = `Hi ${userName},\n\nYour Debt Relief Counsel sign-in code is: ${otp}\n\nThis code is valid for 5 minutes. Do not share it with anyone.\n\nIf you did not request this code, you can safely ignore this message.\n\nRegards,\nDebt Relief Counsel Support`;
 
     const otpCleanHtml = `<!doctype html>
 <html>
   <body style="margin:0;padding:20px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#141414;">
     <div style="max-width:480px;margin:0 auto;padding:24px;border:1px solid #e5e5e5;border-radius:10px;">
-      <p style="margin:0 0 12px;font-size:15px;font-weight:700;color:#141414;">LoanMukti Account Verification</p>
+      <p style="margin:0 0 12px;font-size:15px;font-weight:700;color:#141414;">Debt Relief Counsel Account Verification</p>
       <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#333333;">Hi ${safeHtmlName},</p>
       <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#333333;">
-        Use this 6-digit verification code to sign in to your LoanMukti account:
+        Use this 6-digit verification code to sign in to your Debt Relief Counsel account:
       </p>
       <div style="background:#f5f7ff;border:1px solid #d6ddf8;border-radius:8px;padding:14px 18px;text-align:center;margin:0 0 16px;">
         <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:28px;font-weight:700;letter-spacing:4px;color:#1f3dff;">${otp}</span>
@@ -434,7 +434,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         const formBody = new URLSearchParams({
           To: e164Phone,
           From: twilioFrom,
-          Body: `Your LoanMukti verification OTP is ${otp}. Valid for 5 minutes. Do not share it.`,
+          Body: `Your Debt Relief Counsel verification OTP is ${otp}. Valid for 5 minutes. Do not share it.`,
         });
         const smsRes = await fetch(
           `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`,
@@ -463,7 +463,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           body: JSON.stringify({
             from: resendFrom,
             to: [rawIdentifier],
-            subject: `${otp} is your LoanMukti verification code`,
+            subject: `${otp} is your Debt Relief Counsel verification code`,
             text: otpPlainText,
             html: otpCleanHtml,
             headers: {
@@ -496,10 +496,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
               },
             });
         await transporter.sendMail({
-          from: `"LoanMukti Security" <${smtpUser}>`,
+          from: `"Debt Relief Counsel Security" <${smtpUser}>`,
           replyTo: smtpUser,
           to: rawIdentifier,
-          subject: `${otp} is your LoanMukti verification code`,
+          subject: `${otp} is your Debt Relief Counsel verification code`,
           text: otpPlainText,
           html: otpCleanHtml,
           headers: {
@@ -524,9 +524,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            from: 'LoanMukti <onboarding@resend.dev>',
+            from: 'Debt Relief Counsel <onboarding@resend.dev>',
             to: [rawIdentifier],
-            subject: `${otp} is your LoanMukti verification code`,
+            subject: `${otp} is your Debt Relief Counsel verification code`,
             text: otpPlainText,
             html: otpCleanHtml,
           }),
@@ -617,7 +617,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       name:
         name ||
         existingAcct?.name ||
-        (payload.role === 'admin' ? 'LoanMukti Admin' : rawIdentifier.split('@')[0] || 'Borrower'),
+        (payload.role === 'admin' ? 'Debt Relief Counsel Admin' : rawIdentifier.split('@')[0] || 'Borrower'),
       ...(resolvedEmail ? { email: resolvedEmail } : {}),
       ...(resolvedPhone ? { phone: resolvedPhone } : {}),
       role: payload.role,
