@@ -184,7 +184,7 @@ export const HomePage: React.FC = () => {
       city: 'Bengaluru · Sales Manager',
       debt: '₹18.5L Unsecured Debt',
       quote:
-        'Recovery calls were destroying my peace at work. LoanMukti stopped the harassment within days and guided my OTS closure cleanly.',
+        'Recovery calls were destroying my peace at work. Debt Relief Counsel stopped the harassment within days and guided my OTS closure cleanly.',
     },
     {
       name: 'Ananya S.',
@@ -204,12 +204,12 @@ export const HomePage: React.FC = () => {
 
   const faqs = [
     {
-      q: 'Does LoanMukti provide loans?',
-      a: 'No. LoanMukti is a debt resolution and legal-tech consultancy. We do not issue loans — we help borrowers legally resolve existing unsecured debts (credit cards, personal loans, loan apps) and enforce RBI rules against recovery harassment.',
+      q: 'Does Debt Relief Counsel provide loans?',
+      a: 'No. Debt Relief Counsel is a debt resolution and legal-tech consultancy. We do not issue loans — we help borrowers legally resolve existing unsecured debts (credit cards, personal loans, loan apps) and enforce RBI rules against recovery harassment.',
     },
     {
       q: 'What should I do if recovery agents violate the 8 AM–7 PM RBI rule or harass contacts?',
-      a: 'Under RBI Fair Practices guidelines, recovery agents may only call or visit between 8:00 AM and 7:00 PM, and threats, abuse, or contacting family/work numbers is strictly prohibited. You can generate an official RBI Ombudsman Complaint PDF inside LoanMukti Tools and activate our Legal Shield.',
+      a: 'Under RBI Fair Practices guidelines, recovery agents may only call or visit between 8:00 AM and 7:00 PM, and threats, abuse, or contacting family/work numbers is strictly prohibited. You can generate an official RBI Ombudsman Complaint PDF inside Debt Relief Counsel Tools and activate our Legal Shield.',
     },
     {
       q: 'Does One-Time Settlement (OTS) impact my CIBIL score?',
@@ -720,7 +720,7 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 6B. BEFORE LOANMUKTI VS WITH LEGAL SHIELD COMPARISON */}
+      {/* 6B. BEFORE DEBT RELIEF COUNSEL VS WITH LEGAL SHIELD COMPARISON */}
       <section className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-[#fafaf9] border-t border-[#e8e8e4]">
         <div className="max-w-6xl mx-auto space-y-8">
           <div className="text-center max-w-2xl mx-auto space-y-2">
@@ -762,7 +762,7 @@ export const HomePage: React.FC = () => {
             <div className="ink-card bg-[#eef1ff] p-6 sm:p-8 space-y-4 border-2 border-[#141414]">
               <div className="flex items-center justify-between border-b border-[#141414]/15 pb-3">
                 <span className="font-display text-xl font-extrabold text-[#141414]">
-                  With LoanMukti Legal Shield
+                  With Debt Relief Counsel Legal Shield
                 </span>
                 <span className="text-[10px] font-mono-num font-bold px-2.5 py-1 rounded-full bg-[#AADF37] border border-[#141414] text-[#141414]">
                   PROTECTED BY LAW
@@ -863,7 +863,7 @@ export const HomePage: React.FC = () => {
           {/* Internal Topical Links for Borrowers & Search Crawlers */}
           <div className="mt-10 pt-8 border-t border-[#e8e8e4] text-center space-y-3">
             <p className="text-[11px] font-mono-num uppercase tracking-wider text-[#6b6b66] font-bold">
-              Explore LoanMukti Solutions Across India
+              Explore Debt Relief Counsel Solutions Across India
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               {[
@@ -901,7 +901,7 @@ export const HomePage: React.FC = () => {
                 Start Free Case Review <ArrowRight className="w-4 h-4" />
               </Link>
               <a
-                href="https://wa.me/919263957364?text=Hello%20LoanMukti%2C%20I%20would%20like%20a%20confidential%20case%20review."
+                href="https://wa.me/919263957364?text=Hello%20Debt%20Relief%20Counsel%2C%20I%20would%20like%20a%20confidential%20case%20review."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-3d-light px-6 py-3 text-xs sm:text-sm"

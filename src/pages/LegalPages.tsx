@@ -31,14 +31,14 @@ export const PrivacyPage: React.FC = () => (
   <LegalShell
     badge="DPDP ACT 2023 COMPLIANT"
     title="Privacy Policy"
-    subtitle="Last updated: December 2026 · LoanMukti (Author & Managed by Paras Kumar)"
+    subtitle="Last updated: December 2026 · Debt Relief Counsel (Author & Managed by Paras Kumar)"
   >
     <section className="space-y-2">
       <h2 className="font-display text-xl font-bold flex items-center gap-2">
         <ShieldCheck className="w-5 h-5 text-[#1f3dff]" /> 1. Information We Collect
       </h2>
       <p className="text-[#6b6b66]">
-        When you create an account or enroll a debt relief case on LoanMukti, we collect only the minimum information required to provide consultancy: your Full Name, Indian Mobile Number, Email Address, City, and self-reported loan summary.
+        When you create an account or enroll a debt relief case on Debt Relief Counsel, we collect only the minimum information required to provide consultancy: your Full Name, Indian Mobile Number, Email Address, City, and self-reported loan summary.
       </p>
     </section>
 
@@ -66,14 +66,14 @@ export const TermsPage: React.FC = () => (
   <LegalShell
     badge="TERMS OF SERVICE"
     title="Terms & Conditions"
-    subtitle="Effective: December 2026 · LoanMukti Legal-Tech Consultancy"
+    subtitle="Effective: December 2026 · Debt Relief Counsel Legal-Tech Consultancy"
   >
     <section className="space-y-2">
       <h2 className="font-display text-xl font-bold flex items-center gap-2">
         <FileText className="w-5 h-5 text-[#1f3dff]" /> 1. Nature of Services
       </h2>
       <p className="text-[#6b6b66]">
-        LoanMukti is an independent debt resolution, anti-harassment documentation, and legal-tech consultancy managed by Paras Kumar. We are <strong>not</strong> a bank, NBFC, or RBI-registered lending institution, and we do not issue loans or credit.
+        Debt Relief Counsel is an independent debt resolution, anti-harassment documentation, and legal-tech consultancy managed by Paras Kumar. We are <strong>not</strong> a bank, NBFC, or RBI-registered lending institution, and we do not issue loans or credit.
       </p>
     </section>
 
@@ -104,7 +104,7 @@ export const DisclaimerPage: React.FC = () => (
         <Scale className="w-5 h-5 text-[#1f3dff]" /> 1. Non-Lending Disclosure
       </h2>
       <p className="text-[#6b6b66]">
-        LoanMukti does not provide personal loans, business loans, or debt consolidation loans. Our role is strictly limited to borrower education, RBI Fair Practices documentation, and structured settlement guidance.
+        Debt Relief Counsel does not provide personal loans, business loans, or debt consolidation loans. Our role is strictly limited to borrower education, RBI Fair Practices documentation, and structured settlement guidance.
       </p>
     </section>
 
@@ -130,12 +130,12 @@ export const DisclaimerPage: React.FC = () => (
 
 export const AboutPage: React.FC = () => (
   <LegalShell
-    badge="ABOUT LOANMUKTI"
+    badge="ABOUT DEBT RELIEF COUNSEL"
     title="Empowering Indian Borrowers Legally"
     subtitle="Author & Managed by Paras Kumar · Pan-India Legal-Tech Support"
   >
     <p className="text-[#6b6b66]">
-      LoanMukti was built to give distressed Indian borrowers clear, honest tools against unlawful recovery agent harassment and overwhelming unsecured debt traps.
+      Debt Relief Counsel was built to give distressed Indian borrowers clear, honest tools against unlawful recovery agent harassment and overwhelming unsecured debt traps.
     </p>
     <p className="text-[#6b6b66]">
       Unlike predatory agents who make fake promises, we provide free browser-based RBI Ombudsman complaint generators, CIBIL PDF analyzers, transparent OTS planning, and direct guidance aligned with RBI Fair Practices Guidelines.
@@ -154,12 +154,12 @@ export const AboutPage: React.FC = () => (
 export const ContactPage: React.FC = () => (
   <LegalShell
     badge="CONTACT & SUPPORT"
-    title="Reach LoanMukti Support"
+    title="Reach Debt Relief Counsel Support"
     subtitle="Confidential debt resolution & grievance desk · Managed by Paras Kumar"
   >
     <div className="grid sm:grid-cols-3 gap-4">
       <a
-        href="https://wa.me/919263957364?text=Hello%20LoanMukti%2C%20I%20need%20confidential%20help%20with%20loan%20settlement%20and%20recovery%20harassment."
+        href="https://wa.me/919263957364?text=Hello%20Debt%20Relief%20Counsel%2C%20I%20need%20confidential%20help%20with%20loan%20settlement%20and%20recovery%20harassment."
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => trackEvent('whatsapp_click', { location: 'contact_page' })}

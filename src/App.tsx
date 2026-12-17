@@ -30,57 +30,57 @@ const NotFoundPage = lazy(() => import('./pages/LegalPages').then((m) => ({ defa
 
 const ROUTE_META: Record<string, { title: string; description: string; noindex?: boolean }> = {
   '/': {
-    title: 'LoanMukti — Loan Settlement India, Anti-Harassment Shield & OTS Relief',
+    title: 'Debt Relief Counsel — Loan Settlement India, Anti-Harassment Shield & OTS Relief',
     description:
-      'LoanMukti is India trusted debt resolution & anti-harassment platform. Stop recovery calls under RBI rules, settle credit cards & personal loans via OTS, and use free CIBIL & RBI tools.',
+      'Debt Relief Counsel is India trusted debt resolution & anti-harassment platform. Stop recovery calls under RBI rules, settle credit cards & personal loans via OTS, and use free CIBIL & RBI tools.',
   },
   '/services': {
-    title: 'Debt Settlement & Anti-Harassment Plans India | LoanMukti Services',
+    title: 'Debt Settlement & Anti-Harassment Plans India | Debt Relief Counsel Services',
     description:
-      'Compare LoanMukti plans for credit card settlement, personal loan OTS negotiation, instant loan app harassment protection, and RBI Ombudsman escalation across India.',
+      'Compare Debt Relief Counsel plans for credit card settlement, personal loan OTS negotiation, instant loan app harassment protection, and RBI Ombudsman escalation across India.',
   },
   '/tools': {
-    title: 'Free CIBIL Analyzer, OTS Calculator & RBI Complaint PDF | LoanMukti Tools',
+    title: 'Free CIBIL Analyzer, OTS Calculator & RBI Complaint PDF | Debt Relief Counsel Tools',
     description:
-      'Free browser-based legal-tech tools by LoanMukti: calculate One-Time Settlement (OTS) relief, generate official RBI Ombudsman complaint PDFs, and audit CIBIL PDFs with PAN masking.',
+      'Free browser-based legal-tech tools by Debt Relief Counsel: calculate One-Time Settlement (OTS) relief, generate official RBI Ombudsman complaint PDFs, and audit CIBIL PDFs with PAN masking.',
   },
   '/rights': {
-    title: '2026 RBI Recovery Agent Rules, 8 AM–7 PM Law & Borrower Rights | LoanMukti',
+    title: '2026 RBI Recovery Agent Rules, 8 AM–7 PM Law & Borrower Rights | Debt Relief Counsel',
     description:
       'Know your legal rights against loan recovery agent harassment in India: RBI 8 AM–7 PM calling window, IIBF certificate requirement, Section 138 guidance, and Lok Adalat settlement.',
   },
   '/privacy': {
-    title: 'Privacy Policy (DPDP Act 2023) — LoanMukti',
-    description: 'How LoanMukti protects your PAN, CIBIL PDFs, and personal data under India DPDP Act 2023.',
+    title: 'Privacy Policy (DPDP Act 2023) — Debt Relief Counsel',
+    description: 'How Debt Relief Counsel protects your PAN, CIBIL PDFs, and personal data under India DPDP Act 2023.',
   },
   '/terms': {
-    title: 'Terms & Conditions — LoanMukti',
-    description: 'Terms of service for LoanMukti debt resolution and legal-tech consultancy.',
+    title: 'Terms & Conditions — Debt Relief Counsel',
+    description: 'Terms of service for Debt Relief Counsel debt resolution and legal-tech consultancy.',
   },
   '/disclaimer': {
-    title: 'Legal & CIBIL Disclaimer — LoanMukti',
+    title: 'Legal & CIBIL Disclaimer — Debt Relief Counsel',
     description: 'Non-lending regulatory disclosure and One-Time Settlement CIBIL score impact notice.',
   },
   '/about': {
-    title: 'About LoanMukti — Managed by Paras Kumar',
-    description: 'Learn about LoanMukti, India legal-tech platform for debt resolution and anti-harassment protection.',
+    title: 'About Debt Relief Counsel — Managed by Paras Kumar',
+    description: 'Learn about Debt Relief Counsel, India legal-tech platform for debt resolution and anti-harassment protection.',
   },
   '/contact': {
-    title: 'Contact & Grievance Desk — LoanMukti',
-    description: 'Reach LoanMukti support on WhatsApp (+91 92639 57364) or email (parascseai@gmail.com).',
+    title: 'Contact & Grievance Desk — Debt Relief Counsel',
+    description: 'Reach Debt Relief Counsel support on WhatsApp (+91 92639 57364) or email (parascseai@gmail.com).',
   },
   '/login': {
-    title: 'OTP Login — LoanMukti Borrower Portal',
-    description: 'Sign in with Email OTP to access your private LoanMukti borrower portal.',
+    title: 'OTP Login — Debt Relief Counsel Borrower Portal',
+    description: 'Sign in with Email OTP to access your private Debt Relief Counsel borrower portal.',
     noindex: true,
   },
   '/portal': {
-    title: 'My Case Portal — LoanMukti',
+    title: 'My Case Portal — Debt Relief Counsel',
     description: 'Track your 6-stage settlement timeline, counselor chat, and DPDP 2023 security controls.',
     noindex: true,
   },
   '/admin': {
-    title: 'Admin Portal — LoanMukti',
+    title: 'Admin Portal — Debt Relief Counsel',
     description: 'Restricted admin case management.',
     noindex: true,
   },
@@ -95,8 +95,8 @@ const RouteSeoAndAnalytics: React.FC = () => {
 
   useEffect(() => {
     const meta = ROUTE_META[pathname] || {
-      title: '404 Page Not Found — LoanMukti',
-      description: 'Requested page could not be found on LoanMukti.',
+      title: '404 Page Not Found — Debt Relief Counsel',
+      description: 'Requested page could not be found on Debt Relief Counsel.',
       noindex: true,
     };
     document.title = meta.title;

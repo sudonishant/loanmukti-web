@@ -81,19 +81,19 @@ export const Layout: React.FC<LayoutProps> = ({ children, session, adminSession 
             className="pointer-events-auto ink-pill -rotate-3 hover:rotate-0 h-12 pl-2 pr-4 rounded-full inline-flex items-center gap-2 shrink-0 cursor-pointer"
           >
             <img
-              src="/logo.jpg"
-              alt="LoanMukti Logo"
+              src="/logo.svg"
+              alt="Debt Relief Counsel Logo"
               className="w-8 h-8 rounded-full object-contain bg-white border border-[#141414]/20"
             />
-            <span className="font-display font-extrabold text-lg tracking-tight text-[#141414]">
-              LoanMukti
+            <span className="font-display font-extrabold text-xs sm:text-sm tracking-tight text-[#141414] whitespace-nowrap">
+              Debt Relief Counsel
             </span>
           </button>
 
           {/* Center Floating Nav Pill (PC / Tablet) */}
           <nav
             aria-label="Primary Navigation"
-            className="pointer-events-auto hidden md:flex items-center gap-1 ink-pill h-12 px-1.5 rounded-full"
+            className="pointer-events-auto hidden lg:flex items-center gap-1 ink-pill h-12 px-1.5 rounded-full"
           >
             {navLinks.map((link) => {
               const active = pathname === link.to;
@@ -242,28 +242,21 @@ export const Layout: React.FC<LayoutProps> = ({ children, session, adminSession 
 
           {/* Oversized Interactive Footer Wordmark */}
           <div className="py-4 sm:py-6 select-none">
-            <div className="font-display font-extrabold text-[17vw] sm:text-[13vw] lg:text-[13.5rem] leading-[0.88] tracking-[-0.06em] text-white flex justify-center sm:justify-start flex-wrap">
-              {'LoanMukti'.split('').map((ch, idx) => (
-                <span
-                  key={idx}
-                  className="inline-block transition-all duration-200 hover:text-[#AADF37] hover:-translate-y-2 hover:rotate-3 cursor-default"
-                >
-                  {ch}
-                </span>
-              ))}
+            <div className="font-display font-extrabold text-[9vw] sm:text-[7vw] lg:text-[6rem] leading-[0.88] tracking-[-0.06em] text-white flex justify-center sm:justify-start flex-wrap">
+              Debt Relief Counsel
             </div>
           </div>
 
           {/* Regulatory Disclaimer + Colophon */}
           <div className="pt-6 border-t border-white/20 space-y-3 text-xs text-white/75">
             <p className="leading-relaxed">
-              <strong className="text-white">Regulatory Disclaimer:</strong> LoanMukti is an independent debt resolution and legal-tech consultancy. We are not a bank, NBFC, or RBI-registered lending institution, and we do not provide loans. One-Time Settlement (OTS) negatively impacts your credit/CIBIL score.
+              <strong className="text-white">Regulatory Disclaimer:</strong> Debt Relief Counsel is an independent debt resolution and legal-tech consultancy. We are not a bank, NBFC, or RBI-registered lending institution, and we do not provide loans. One-Time Settlement (OTS) negatively impacts your credit/CIBIL score.
             </p>
             <p className="font-mono-num text-[11px] font-bold text-[#AADF37]">
               Author &amp; Managed by: Paras Kumar
             </p>
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono-num text-[11px] text-white/80">
-              <span>© {new Date().getFullYear()} LoanMukti</span>
+              <span>© {new Date().getFullYear()} Debt Relief Counsel</span>
               <span className="inline-flex items-center gap-1.5">
                 <Heart className="w-3.5 h-3.5 text-[#EF2583] fill-[#EF2583] animate-pulse" />
                 Built for Indian borrowers · RBI 2026 aligned
@@ -276,7 +269,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, session, adminSession 
       {/* Desktop Floating WhatsApp Pill (Hidden inside Portal / Admin / Login to prevent UI overlap) */}
       {!isPortalOrAdminRoute && (
         <a
-          href="https://wa.me/919263957364?text=Hello%20LoanMukti%2C%20I%20need%20confidential%20help%20with%20loan%20settlement%20and%20recovery%20harassment."
+          href="https://wa.me/919263957364?text=Hello%20Debt%20Relief%20Counsel%2C%20I%20need%20confidential%20help%20with%20loan%20settlement%20and%20recovery%20harassment."
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => trackEvent('whatsapp_click', { location: 'floating_pill' })}
