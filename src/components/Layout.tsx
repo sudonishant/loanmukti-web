@@ -93,7 +93,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, session, adminSession 
           {/* Center Floating Nav Pill (PC / Tablet) */}
           <nav
             aria-label="Primary Navigation"
-            className="pointer-events-auto hidden md:flex items-center gap-1 ink-pill h-12 px-1.5 rounded-full"
+            className="pointer-events-auto hidden lg:flex items-center gap-1 ink-pill h-12 px-1.5 rounded-full"
           >
             {navLinks.map((link) => {
               const active = pathname === link.to;
